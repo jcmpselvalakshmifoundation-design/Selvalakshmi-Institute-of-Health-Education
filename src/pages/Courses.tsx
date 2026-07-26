@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useStore } from "../context/StoreContext";
 import { Link } from "react-router-dom";
 import { Play, Lock, Clock } from "lucide-react";
+import ReactPlayer from "react-player";
 
 interface CourseCardProps {
   course: any;
@@ -137,11 +138,13 @@ function CourseCard({ course, formatDateString }: CourseCardProps) {
             } else if (isUploadedVideo) {
               return (
                 <div className="w-full h-full relative">
-                  <video
-                    src={course.videoUrl}
-                    autoPlay
-                    controls
-                    className="w-full h-full object-cover"
+                  <ReactPlayer
+                    url={course.videoUrl}
+                    playing={true}
+                    controls={true}
+                    width="100%"
+                    height="100%"
+                    style={{ position: "absolute", top: 0, left: 0 }}
                   />
                   <div className="absolute bottom-3 left-3 bg-black/75 backdrop-blur-sm text-white text-xs px-2 py-1 rounded flex items-center gap-1.5 font-mono z-10">
                     <Clock className="w-3 h-3 text-amber-400 animate-pulse" />
@@ -152,11 +155,13 @@ function CourseCard({ course, formatDateString }: CourseCardProps) {
             } else {
               return (
                 <div className="w-full h-full relative">
-                  <iframe
-                    src={getAutoplayUrl(course.videoUrl)}
-                    className="w-full h-full"
-                    allowFullScreen
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  <ReactPlayer
+                    url={course.videoUrl}
+                    playing={true}
+                    controls={true}
+                    width="100%"
+                    height="100%"
+                    style={{ position: "absolute", top: 0, left: 0 }}
                   />
                   <div className="absolute bottom-3 left-3 bg-black/75 backdrop-blur-sm text-white text-xs px-2 py-1 rounded flex items-center gap-1.5 font-mono z-10">
                     <Clock className="w-3 h-3 text-amber-400 animate-pulse" />

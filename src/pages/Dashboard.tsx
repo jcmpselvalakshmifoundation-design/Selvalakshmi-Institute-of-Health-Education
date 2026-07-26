@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
+import ReactPlayer from "react-player";
 import { User, PlayCircle, Award, Leaf, ListChecks, X, CheckCircle, XCircle, Activity } from "lucide-react";
+import ReactPlayer from "react-player";
 import { cn } from "../lib/utils";
 import { StudentTracker } from "../components/StudentTracker";
 
@@ -279,6 +281,9 @@ export function Dashboard() {
                                               videoUrl.toLowerCase().endsWith(".ogg") || 
                                               videoUrl.toLowerCase().endsWith(".aac");
                               const isUploadedVideo = !isAudio && (
+                                videoUrl.toLowerCase().endsWith(".m3u8") ||
+                                videoUrl.includes("firebasestorage.googleapis.com") ||
+                                (!videoUrl.includes("youtube.com") && !videoUrl.includes("youtu.be") && videoUrl.startsWith("http")) ||
                                 videoUrl.toLowerCase().startsWith("data:video/") || 
                                 videoUrl.toLowerCase().endsWith(".mp4") || 
                                 videoUrl.toLowerCase().endsWith(".webm") || 
@@ -301,17 +306,25 @@ export function Dashboard() {
                               } else if (isUploadedVideo) {
                                 return (
                                   <div className="w-full h-full bg-slate-900">
-                                    <video src={course.libraryVideoUrl} controls autoPlay className="w-full h-full object-contain" />
+                                    <ReactPlayer
+                                      url={course.libraryVideoUrl}
+                                      playing={true}
+                                      controls={true}
+                                      width="100%"
+                                      height="100%"
+                                    />
                                   </div>
                                 );
                               } else {
                                 return (
-                                  <iframe 
-                                    src={course.libraryVideoUrl}
-                                    className="w-full h-full"
-                                    allowFullScreen
-                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                  />
+                              <ReactPlayer
+                                url={video.url}
+                                playing={true}
+                                controls={true}
+                                width="100%"
+                                height="100%"
+                                style={{ position: "absolute", top: 0, left: 0 }}
+                              />
                                 );
                               }
                             })() : (
@@ -366,11 +379,13 @@ export function Dashboard() {
                         <div key={video.id} className="bg-white rounded-xl shadow-sm border border-sage-100 overflow-hidden group cursor-pointer hover:shadow-md transition">
                           {playingVideoId === video.id && video.url ? (
                             <div className="aspect-video w-full bg-slate-900 object-cover relative">
-                              <iframe 
-                                src={video.url}
-                                className="w-full h-full absolute top-0 left-0"
-                                allowFullScreen
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                              <ReactPlayer
+                                url={video.url}
+                                playing={true}
+                                controls={true}
+                                width="100%"
+                                height="100%"
+                                style={{ position: "absolute", top: 0, left: 0 }}
                               />
                             </div>
                           ) : (
