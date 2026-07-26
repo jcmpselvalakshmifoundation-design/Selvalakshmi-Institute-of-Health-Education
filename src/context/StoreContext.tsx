@@ -55,6 +55,7 @@ const INITIAL_COURSES: Course[] = []; // handled by firestore
 const INITIAL_VIDEOS: Video[] = [];
 
 type StoreContextType = {
+  isLoading: boolean;
   courses: Course[];
   students: Student[];
   appointments: Appointment[];
@@ -148,20 +149,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Auth State
   const [isAdmin, setIsAdmin] = useState<boolean>(localStorage.getItem('isAdmin') === 'true');
   const [loggedStudentId, setLoggedStudentId] = useState<string | null>(localStorage.getItem('loggedStudentId'));
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Load from Firestore on mount
   useEffect(() => {
     const unsubCourses = onSnapshot(collection(db, "courses"), async (snapshot) => {
       if (snapshot.empty) {
-        // Auto seed default courses if collection is empty
-        try {
-          for (const course of COURSES) {
-            await setDoc(doc(db, "courses", course.id), course);
-          }
-        } catch (err) {
-          console.error("Error auto-seeding initial courses:", err);
-        }
-        setCourses(COURSES);
+        setCourses([]);
+        setIsLoading(false);
         return;
       }
       const rawData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
@@ -190,6 +185,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return item as Course;
         }));
         setCourses(resolvedData);
+        setIsLoading(false);
       } catch (err) {
         console.error("Error resolving courses:", err);
       }
@@ -239,14 +235,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     const unsubTestimonial = onSnapshot(collection(db, "testimonialVideos"), async (snapshot) => {
       if (snapshot.empty) {
-        try {
-          for (const item of DEFAULT_TESTIMONIALS) {
-            await setDoc(doc(db, "testimonialVideos", item.id), item);
-          }
-        } catch (err) {
-          console.error("Error auto-seeding initial testimonials:", err);
-        }
-        setTestimonialVideos(DEFAULT_TESTIMONIALS);
+        setTestimonialVideos([]);
         return;
       }
       const rawData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
@@ -780,7 +769,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addAppointment, updateAppointmentStatus, deleteAppointment,
       addVideo, updateVideo, deleteVideo,
       updateLogo, updateFounderVideo, updateAboutVideo, updateHeroOverlay, addHeroImage, removeHeroImage, updateGpayQr, addTestimonialVideo, removeTestimonialVideo, updateSocialLinks, updateFeatureIcons, updateWebinarVisible,
-      isAdmin, loggedStudentId, loginAdmin, logoutAdmin, loginStudent, logoutStudent
+      isLoading, isAdmin, loggedStudentId, loginAdmin, logoutAdmin, loginStudent, logoutStudent
     }}>
       {children}
     </StoreContext.Provider>

@@ -15,7 +15,6 @@ import { Refund } from "./pages/Refund";
 import { WebinarLanding } from "./pages/WebinarLanding";
 import { Appointment } from "./pages/Appointment";
 import { StoreProvider, useStore } from "./context/StoreContext";
-
 import { PaymentResult } from "./pages/PaymentResult";
 
 function ProtectedAdmin({ children }: { children: React.ReactNode }) {
@@ -33,6 +32,7 @@ function HashRedirector() {
     // If the browser visits a path without the Hash prefix e.g. /register or /register?course=xxx
     const pathname = window.location.pathname;
     const search = window.location.search;
+    
     if (pathname && pathname !== "/" && !window.location.hash) {
       window.location.replace(`${window.location.origin}/#${pathname}${search}`);
     } else if (search && (!window.location.hash || !window.location.hash.includes("?"))) {
@@ -44,10 +44,21 @@ function HashRedirector() {
   return null;
 }
 
-export default function App() {
+function AppContent() {
+  const { isLoading } = useStore();
+  
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-sage-50 text-sage-900">
+         <div className="flex flex-col items-center gap-4">
+             <div className="w-12 h-12 border-4 border-sage-300 border-t-sage-600 rounded-full animate-spin" />
+             <p className="font-medium text-lg animate-pulse">Loading data...</p>
+         </div>
+      </div>
+    );
+  }
+
   return (
-    <StoreProvider>
-      <HashRedirector />
       <Router>
         <div className="min-h-screen flex flex-col font-sans text-slate-800 bg-sage-50">
           <Navigation />
@@ -78,10 +89,17 @@ export default function App() {
           </main>
           
           <FloatingActions />
-          
           <Footer />
         </div>
       </Router>
+  );
+}
+
+export default function App() {
+  return (
+    <StoreProvider>
+      <HashRedirector />
+      <AppContent />
     </StoreProvider>
   );
 }
