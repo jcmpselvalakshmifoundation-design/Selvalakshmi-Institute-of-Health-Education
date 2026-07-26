@@ -15,7 +15,7 @@ interface CourseCardProps {
 
 function CourseCard({ course, formatDateString }: CourseCardProps) {
   const [isPlaying, setIsPlaying] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(180); // 3 minutes
+  const [timeLeft, setTimeLeft] = useState(120); // 3 minutes
   const [isExpired, setIsExpired] = useState(false);
 
   useEffect(() => {
@@ -85,7 +85,7 @@ function CourseCard({ course, formatDateString }: CourseCardProps) {
               <button
                 onClick={() => {
                   setIsExpired(false);
-                  setTimeLeft(180);
+                  setTimeLeft(120);
                 }}
                 className="bg-white/10 hover:bg-white/20 text-white font-medium text-xs px-2 py-1.5 rounded transition"
               >
@@ -194,7 +194,7 @@ function CourseCard({ course, formatDateString }: CourseCardProps) {
                   <Play className="w-5 h-5 fill-current translate-x-0.5 text-sage-700" />
                 </div>
                 <span className="bg-black/60 backdrop-blur-sm text-white text-[11px] px-2.5 py-1 rounded-full font-medium tracking-wide shadow">
-                  Watch 3-Min Free Preview
+                  Watch 2-Min Free Preview
                 </span>
               </div>
             ) : (
