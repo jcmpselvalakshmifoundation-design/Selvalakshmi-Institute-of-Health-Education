@@ -2,8 +2,12 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import ReactPlayer from "react-player";
+import Hls from "hls.js";
+if (typeof window !== "undefined") {
+  window.Hls = Hls;
+}
 import { User, PlayCircle, Award, Leaf, ListChecks, X, CheckCircle, XCircle, Activity } from "lucide-react";
-import ReactPlayer from "react-player";
+
 import { cn } from "../lib/utils";
 import { StudentTracker } from "../components/StudentTracker";
 
@@ -303,28 +307,30 @@ export function Dashboard() {
                                     </div>
                                   </div>
                                 );
-                              } else if (isUploadedVideo) {
+                              } else if (ReactPlayer.canPlay(videoUrl) || videoUrl.toLowerCase().includes('.m3u8') || videoUrl.toLowerCase().includes('.mp4')) {
                                 return (
-                                  <div className="w-full h-full bg-slate-900">
+                                  <div className="w-full h-full bg-slate-900 relative">
                                     <ReactPlayer
-                                      url={course.libraryVideoUrl}
+                                      url={videoUrl}
                                       playing={true}
                                       controls={true}
                                       width="100%"
                                       height="100%"
+                                      config={{ file: { forceHLS: videoUrl.toLowerCase().includes('.m3u8') } }}
+                                      style={{ position: "absolute", top: 0, left: 0 }}
                                     />
                                   </div>
                                 );
                               } else {
                                 return (
-                              <ReactPlayer
-                                url={video.url}
-                                playing={true}
-                                controls={true}
-                                width="100%"
-                                height="100%"
-                                style={{ position: "absolute", top: 0, left: 0 }}
-                              />
+                                  <div className="w-full h-full bg-slate-900 relative">
+                                    <iframe
+                                      src={getAutoplayUrl(videoUrl)}
+                                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                      allowFullScreen
+                                      className="absolute inset-0 w-full h-full border-0"
+                                    ></iframe>
+                                  </div>
                                 );
                               }
                             })() : (
@@ -378,15 +384,25 @@ export function Dashboard() {
                       {myVideos.map((video, index) => (
                         <div key={video.id} className="bg-white rounded-xl shadow-sm border border-sage-100 overflow-hidden group cursor-pointer hover:shadow-md transition">
                           {playingVideoId === video.id && video.url ? (
-                            <div className="aspect-video w-full bg-slate-900 object-cover relative">
-                              <ReactPlayer
-                                url={video.url}
-                                playing={true}
-                                controls={true}
-                                width="100%"
-                                height="100%"
-                                style={{ position: "absolute", top: 0, left: 0 }}
-                              />
+                            <div className="aspect-video w-full bg-slate-900 relative overflow-hidden">
+                              {(ReactPlayer.canPlay(video.url) || video.url.toLowerCase().includes('.m3u8') || video.url.toLowerCase().includes('.mp4')) ? (
+                                <ReactPlayer
+                                  url={video.url}
+                                  playing={true}
+                                  controls={true}
+                                  width="100%"
+                                  height="100%"
+                                  config={{ file: { forceHLS: video.url.toLowerCase().includes('.m3u8') } }}
+                                  style={{ position: "absolute", top: 0, left: 0 }}
+                                />
+                              ) : (
+                                <iframe
+                                  src={getAutoplayUrl(video.url)}
+                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                  allowFullScreen
+                                  className="absolute inset-0 w-full h-full border-0"
+                                ></iframe>
+                              )}
                             </div>
                           ) : (
                             <div className="relative aspect-video" onClick={() => setPlayingVideoId(video.id)}>
