@@ -5,6 +5,7 @@ export type Course = {
   description: string;
   imageUrl?: string;
   videoUrl?: string;
+  libraryVideoUrl?: string;
   fee?: string;
   launchDate?: string;
   isWebinar?: boolean;

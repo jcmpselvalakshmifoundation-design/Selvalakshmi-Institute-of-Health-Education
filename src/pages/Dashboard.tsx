@@ -266,28 +266,26 @@ export function Dashboard() {
                   <>
                     <p className="text-slate-600 mb-8">Access your enrolled course modules here.</p>
                     
-                    {course.videoUrl && (
+                    {course.libraryVideoUrl && (
                       <div className="bg-gradient-to-r from-sage-50 to-white rounded-xl shadow-sm border border-sage-200 overflow-hidden mb-8 p-6">
                         <div className="flex flex-col lg:flex-row gap-6 items-center">
                           <div className="w-full lg:w-1/2 aspect-video bg-slate-900 rounded-lg overflow-hidden relative shrink-0">
                             {playingVideoId === "course-main" ? (() => {
-                              const videoUrl = course.videoUrl || "";
-                              const isAudio = videoUrl.toLowerCase().startsWith('data:audio/') || 
-                                              videoUrl.toLowerCase().endsWith('.mp3') || 
-                                              videoUrl.toLowerCase().endsWith('.wav') || 
-                                              videoUrl.toLowerCase().endsWith('.m4a') || 
-                                              videoUrl.toLowerCase().endsWith('.ogg') || 
-                                              videoUrl.toLowerCase().endsWith('.aac');
-
+                              const videoUrl = course.libraryVideoUrl || "";
+                              const isAudio = videoUrl.toLowerCase().startsWith("data:audio/") || 
+                                              videoUrl.toLowerCase().endsWith(".mp3") || 
+                                              videoUrl.toLowerCase().endsWith(".wav") || 
+                                              videoUrl.toLowerCase().endsWith(".m4a") || 
+                                              videoUrl.toLowerCase().endsWith(".ogg") || 
+                                              videoUrl.toLowerCase().endsWith(".aac");
                               const isUploadedVideo = !isAudio && (
-                                videoUrl.toLowerCase().startsWith('data:video/') || 
-                                videoUrl.toLowerCase().endsWith('.mp4') || 
-                                videoUrl.toLowerCase().endsWith('.webm') || 
-                                videoUrl.toLowerCase().endsWith('.mov') || 
-                                videoUrl.toLowerCase().endsWith('.avi') || 
-                                videoUrl.toLowerCase().endsWith('.mkv')
+                                videoUrl.toLowerCase().startsWith("data:video/") || 
+                                videoUrl.toLowerCase().endsWith(".mp4") || 
+                                videoUrl.toLowerCase().endsWith(".webm") || 
+                                videoUrl.toLowerCase().endsWith(".mov") || 
+                                videoUrl.toLowerCase().endsWith(".avi") || 
+                                videoUrl.toLowerCase().endsWith(".mkv")
                               );
-
                               if (isAudio) {
                                 return (
                                   <div className="w-full h-full bg-slate-950 p-6 flex flex-col items-center justify-center gap-4 relative">
@@ -296,20 +294,20 @@ export function Dashboard() {
                                     )}
                                     <div className="relative z-10 w-full flex flex-col items-center gap-2">
                                       <span className="text-white text-xs font-semibold uppercase tracking-wider bg-sage-800 px-3 py-1 rounded">Course Audio Introduction</span>
-                                      <audio src={course.videoUrl} controls className="w-full max-w-md h-10" />
+                                      <audio src={course.libraryVideoUrl} controls className="w-full max-w-md h-10" />
                                     </div>
                                   </div>
                                 );
                               } else if (isUploadedVideo) {
                                 return (
                                   <div className="w-full h-full bg-slate-900">
-                                    <video src={course.videoUrl} controls autoPlay className="w-full h-full object-contain" />
+                                    <video src={course.libraryVideoUrl} controls autoPlay className="w-full h-full object-contain" />
                                   </div>
                                 );
                               } else {
                                 return (
                                   <iframe 
-                                    src={course.videoUrl}
+                                    src={course.libraryVideoUrl}
                                     className="w-full h-full"
                                     allowFullScreen
                                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -349,6 +347,7 @@ export function Dashboard() {
                         </div>
                       </div>
                     )}
+                    
                     
                     {course.isWebinar && course.meetLink && (
                       <div className="bg-sage-600 rounded-xl p-6 text-white shadow-md flex flex-col sm:flex-row items-center justify-between gap-4">
