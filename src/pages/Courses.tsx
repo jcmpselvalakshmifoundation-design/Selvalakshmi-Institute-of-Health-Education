@@ -93,9 +93,9 @@ function CourseCard({ course, formatDateString }: CourseCardProps) {
               </button>
             </div>
           </div>
-         ) : isPlaying && course.videoUrl ? (
+         ) : isPlaying && course.libraryVideoUrl ? (
           (() => {
-            const videoUrl = course.videoUrl || "";
+            const videoUrl = course.libraryVideoUrl || "";
             const isAudio = videoUrl.toLowerCase().startsWith('data:audio/') || 
                             videoUrl.toLowerCase().includes('.mp3') || 
                             videoUrl.toLowerCase().includes('.wav') || 
@@ -127,7 +127,7 @@ function CourseCard({ course, formatDateString }: CourseCardProps) {
                   <div className="relative z-10 w-full flex flex-col items-center gap-2">
                     <span className="text-white text-[10px] font-semibold uppercase tracking-wider bg-sage-800 px-2 py-0.5 rounded">Audio Preview</span>
                     <audio
-                      src={course.videoUrl}
+                      src={course.libraryVideoUrl}
                       autoPlay
                       controls
                       className="w-full max-w-[240px] h-8"
@@ -188,7 +188,7 @@ function CourseCard({ course, formatDateString }: CourseCardProps) {
               </div>
             )}
             
-            {course.videoUrl ? (
+            {course.libraryVideoUrl ? (
               <div className="absolute inset-0 bg-black/30 group-hover:bg-black/40 transition flex flex-col items-center justify-center gap-2">
                 <div className="w-12 h-12 rounded-full bg-white/90 group-hover:bg-white text-sage-700 flex items-center justify-center shadow-lg transition duration-300 transform group-hover:scale-110">
                   <Play className="w-5 h-5 fill-current translate-x-0.5 text-sage-700" />
