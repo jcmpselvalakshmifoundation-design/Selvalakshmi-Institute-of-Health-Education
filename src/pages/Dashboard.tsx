@@ -15,7 +15,7 @@ export function Dashboard() {
   const { students, courses, videos, logoUrl, loggedStudentId, updateStudent, isAdmin, logoutStudent, isLoading } = useStore();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<"id" | "videos" | "cert" | "tracker">("id");
-  const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
+  const [playingVideoId, setPlayingVideoId] = useState<string | null>("course-main");
   const [activeQuizVideoId, setActiveQuizVideoId] = useState<string | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
 
@@ -299,12 +299,11 @@ export function Dashboard() {
                     <p className="text-slate-600 mb-8">Access your enrolled course modules here.</p>
                     
                     {(() => {
-                      const mainCourseVideo = (course.libraryVideoUrl && course.libraryVideoUrl.trim() !== "") 
+                      const mainCourseVideo = (course?.libraryVideoUrl && course.libraryVideoUrl.trim() !== "") 
                         ? course.libraryVideoUrl 
-                        : (courses.find(c => c.libraryVideoUrl && c.libraryVideoUrl.trim() !== "" && !c.libraryVideoUrl.includes('youtube.com') && !c.libraryVideoUrl.includes('youtu.be'))?.libraryVideoUrl 
-                           || courses.find(c => c.libraryVideoUrl && c.libraryVideoUrl.trim() !== "")?.libraryVideoUrl 
-                           || course.videoUrl 
-                           || "");
+                        : (course?.videoUrl && course.videoUrl.trim() !== "") 
+                          ? course.videoUrl 
+                          : "";
 
                       if (!mainCourseVideo) return null;
 
@@ -312,7 +311,7 @@ export function Dashboard() {
                         <div className="bg-gradient-to-r from-sage-50 to-white rounded-xl shadow-sm border border-sage-200 overflow-hidden mb-8 p-6">
                           <div className="flex flex-col lg:flex-row gap-6 items-center">
                             <div className="w-full lg:w-1/2 aspect-video bg-slate-900 rounded-lg overflow-hidden relative shrink-0">
-                              {playingVideoId === "course-main" ? (() => {
+                              {(playingVideoId === "course-main" || playingVideoId === null) ? (() => {
                                 const videoUrl = mainCourseVideo;
                                 const isAudio = videoUrl.toLowerCase().startsWith("data:audio/") || 
                                                 videoUrl.toLowerCase().endsWith(".mp3") || 
