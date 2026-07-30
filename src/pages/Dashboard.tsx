@@ -298,96 +298,106 @@ export function Dashboard() {
                   <>
                     <p className="text-slate-600 mb-8">Access your enrolled course modules here.</p>
                     
-                    {(course.libraryVideoUrl || course.videoUrl) && (
-                      <div className="bg-gradient-to-r from-sage-50 to-white rounded-xl shadow-sm border border-sage-200 overflow-hidden mb-8 p-6">
-                        <div className="flex flex-col lg:flex-row gap-6 items-center">
-                          <div className="w-full lg:w-1/2 aspect-video bg-slate-900 rounded-lg overflow-hidden relative shrink-0">
-                            {playingVideoId === "course-main" ? (() => {
-                              const videoUrl = course.libraryVideoUrl || course.videoUrl || "";
-                              const isAudio = videoUrl.toLowerCase().startsWith("data:audio/") || 
-                                              videoUrl.toLowerCase().endsWith(".mp3") || 
-                                              videoUrl.toLowerCase().endsWith(".wav") || 
-                                              videoUrl.toLowerCase().endsWith(".m4a") || 
-                                              videoUrl.toLowerCase().endsWith(".ogg") || 
-                                              videoUrl.toLowerCase().endsWith(".aac");
-                              if (isAudio) {
-                                return (
-                                  <div className="w-full h-full bg-slate-950 p-6 flex flex-col items-center justify-center gap-4 relative">
-                                    {course.imageUrl && (
-                                      <img src={course.imageUrl} alt={course.title} className="absolute inset-0 w-full h-full object-cover opacity-20 blur-sm" />
-                                    )}
-                                    <div className="relative z-10 w-full flex flex-col items-center gap-2">
-                                      <span className="text-white text-xs font-semibold uppercase tracking-wider bg-sage-800 px-3 py-1 rounded">Course Audio Lecture</span>
-                                      <audio src={videoUrl} controls className="w-full max-w-md h-10" />
+                    {(() => {
+                      const mainCourseVideo = (course.libraryVideoUrl && course.libraryVideoUrl.trim() !== "") 
+                        ? course.libraryVideoUrl 
+                        : (courses.find(c => c.libraryVideoUrl && c.libraryVideoUrl.trim() !== "" && !c.libraryVideoUrl.includes('youtube.com') && !c.libraryVideoUrl.includes('youtu.be'))?.libraryVideoUrl 
+                           || courses.find(c => c.libraryVideoUrl && c.libraryVideoUrl.trim() !== "")?.libraryVideoUrl 
+                           || course.videoUrl 
+                           || "");
+
+                      if (!mainCourseVideo) return null;
+
+                      return (
+                        <div className="bg-gradient-to-r from-sage-50 to-white rounded-xl shadow-sm border border-sage-200 overflow-hidden mb-8 p-6">
+                          <div className="flex flex-col lg:flex-row gap-6 items-center">
+                            <div className="w-full lg:w-1/2 aspect-video bg-slate-900 rounded-lg overflow-hidden relative shrink-0">
+                              {playingVideoId === "course-main" ? (() => {
+                                const videoUrl = mainCourseVideo;
+                                const isAudio = videoUrl.toLowerCase().startsWith("data:audio/") || 
+                                                videoUrl.toLowerCase().endsWith(".mp3") || 
+                                                videoUrl.toLowerCase().endsWith(".wav") || 
+                                                videoUrl.toLowerCase().endsWith(".m4a") || 
+                                                videoUrl.toLowerCase().endsWith(".ogg") || 
+                                                videoUrl.toLowerCase().endsWith(".aac");
+                                if (isAudio) {
+                                  return (
+                                    <div className="w-full h-full bg-slate-950 p-6 flex flex-col items-center justify-center gap-4 relative">
+                                      {course.imageUrl && (
+                                        <img src={course.imageUrl} alt={course.title} className="absolute inset-0 w-full h-full object-cover opacity-20 blur-sm" />
+                                      )}
+                                      <div className="relative z-10 w-full flex flex-col items-center gap-2">
+                                        <span className="text-white text-xs font-semibold uppercase tracking-wider bg-sage-800 px-3 py-1 rounded">Course Audio Lecture</span>
+                                        <audio src={videoUrl} controls className="w-full max-w-md h-10" />
+                                      </div>
+                                    </div>
+                                  );
+                                } else if (ReactPlayer.canPlay(videoUrl) || videoUrl.toLowerCase().includes('.m3u8') || videoUrl.toLowerCase().includes('.mp4')) {
+                                  return (
+                                    <div className="w-full h-full bg-slate-900 relative">
+                                      <ReactPlayer
+                                        url={videoUrl}
+                                        playing={true}
+                                        controls={true}
+                                        width="100%"
+                                        height="100%"
+                                        config={{ file: { forceHLS: videoUrl.toLowerCase().includes('.m3u8') } }}
+                                        style={{ position: "absolute", top: 0, left: 0 }}
+                                      />
+                                    </div>
+                                  );
+                                } else {
+                                  return (
+                                    <div className="w-full h-full bg-slate-900 relative">
+                                      <iframe
+                                        src={getAutoplayUrl(videoUrl)}
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                        allowFullScreen
+                                        className="absolute inset-0 w-full h-full border-0"
+                                      ></iframe>
+                                    </div>
+                                  );
+                                }
+                              })() : (
+                                <div className="relative w-full h-full cursor-pointer group aspect-video" onClick={() => setPlayingVideoId("course-main")}>
+                                  {course.imageUrl ? (
+                                    <img src={course.imageUrl} alt={course.title} className="w-full h-full object-cover" />
+                                  ) : logoUrl ? (
+                                    <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center p-4 text-center">
+                                      <img src={logoUrl} alt="Logo" className="h-14 w-14 object-contain mb-2 opacity-80" />
+                                      <span className="text-white text-xs font-semibold px-3 py-1 bg-sage-800/80 rounded max-w-[80%] truncate">{course.title}</span>
+                                    </div>
+                                  ) : (
+                                    <div className="w-full h-full flex flex-col items-center justify-center bg-sage-900 text-white p-4 text-center">
+                                      <span className="font-serif font-bold text-base mb-1 max-w-[80%] line-clamp-2">{course.title}</span>
+                                      <span className="text-xs text-sage-300">Main Course Video</span>
+                                    </div>
+                                  )}
+                                  <div className="absolute inset-0 bg-black/25 group-hover:bg-black/35 transition flex items-center justify-center">
+                                    <div className="w-16 h-16 rounded-full bg-sage-600/90 group-hover:bg-sage-600 text-white flex items-center justify-center shadow-lg transition duration-300 transform group-hover:scale-110">
+                                      <PlayCircle className="w-8 h-8 text-white" />
                                     </div>
                                   </div>
-                                );
-                              } else if (ReactPlayer.canPlay(videoUrl) || videoUrl.toLowerCase().includes('.m3u8') || videoUrl.toLowerCase().includes('.mp4')) {
-                                return (
-                                  <div className="w-full h-full bg-slate-900 relative">
-                                    <ReactPlayer
-                                      url={videoUrl}
-                                      playing={true}
-                                      controls={true}
-                                      width="100%"
-                                      height="100%"
-                                      config={{ file: { forceHLS: videoUrl.toLowerCase().includes('.m3u8') } }}
-                                      style={{ position: "absolute", top: 0, left: 0 }}
-                                    />
-                                  </div>
-                                );
-                              } else {
-                                return (
-                                  <div className="w-full h-full bg-slate-900 relative">
-                                    <iframe
-                                      src={getAutoplayUrl(videoUrl)}
-                                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                      allowFullScreen
-                                      className="absolute inset-0 w-full h-full border-0"
-                                    ></iframe>
-                                  </div>
-                                );
-                              }
-                            })() : (
-                              <div className="relative w-full h-full cursor-pointer group aspect-video" onClick={() => setPlayingVideoId("course-main")}>
-                                {course.imageUrl ? (
-                                  <img src={course.imageUrl} alt={course.title} className="w-full h-full object-cover" />
-                                ) : logoUrl ? (
-                                  <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center p-4 text-center">
-                                    <img src={logoUrl} alt="Logo" className="h-14 w-14 object-contain mb-2 opacity-80" />
-                                    <span className="text-white text-xs font-semibold px-3 py-1 bg-sage-800/80 rounded max-w-[80%] truncate">{course.title}</span>
-                                  </div>
-                                ) : (
-                                  <div className="w-full h-full flex flex-col items-center justify-center bg-sage-900 text-white p-4 text-center">
-                                    <span className="font-serif font-bold text-base mb-1 max-w-[80%] line-clamp-2">{course.title}</span>
-                                    <span className="text-xs text-sage-300">Main Course Video</span>
-                                  </div>
-                                )}
-                                <div className="absolute inset-0 bg-black/25 group-hover:bg-black/35 transition flex items-center justify-center">
-                                  <div className="w-16 h-16 rounded-full bg-sage-600/90 group-hover:bg-sage-600 text-white flex items-center justify-center shadow-lg transition duration-300 transform group-hover:scale-110">
-                                    <PlayCircle className="w-8 h-8 text-white" />
-                                  </div>
                                 </div>
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex-1 space-y-3">
-                            <span className="bg-sage-100 text-sage-800 text-xs px-2.5 py-1 rounded-full font-bold uppercase tracking-wide">
-                              Full Course Introduction & Lecture
-                            </span>
-                            <h3 className="text-xl font-bold text-slate-900 leading-snug">{course.title}</h3>
-                            <p className="text-slate-600 text-sm leading-relaxed line-clamp-3">{course.description}</p>
-                            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 font-medium pt-2">
-                              <span>⏱️ Duration: {course.duration}</span>
-                              <span className="text-green-700 bg-green-50 border border-green-100 px-2 py-0.5 rounded font-semibold flex items-center gap-1">
-                                <CheckCircle className="w-3.5 h-3.5 text-green-600" /> Unrestricted Full View
+                              )}
+                            </div>
+                            <div className="flex-1 space-y-3">
+                              <span className="bg-sage-100 text-sage-800 text-xs px-2.5 py-1 rounded-full font-bold uppercase tracking-wide">
+                                Full Course Introduction & Lecture
                               </span>
+                              <h3 className="text-xl font-bold text-slate-900 leading-snug">{course.title}</h3>
+                              <p className="text-slate-600 text-sm leading-relaxed line-clamp-3">{course.description}</p>
+                              <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 font-medium pt-2">
+                                <span>⏱️ Duration: {course.duration}</span>
+                                <span className="text-green-700 bg-green-50 border border-green-100 px-2 py-0.5 rounded font-semibold flex items-center gap-1">
+                                  <CheckCircle className="w-3.5 h-3.5 text-green-600" /> Unrestricted Full View
+                                </span>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    )}
-                    
+                      );
+                    })()}
                     
                     {course.isWebinar && course.meetLink && (
                       <div className="bg-sage-600 rounded-xl p-6 text-white shadow-md flex flex-col sm:flex-row items-center justify-between gap-4">
