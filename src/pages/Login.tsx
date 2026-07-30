@@ -84,14 +84,16 @@ export function Login() {
         break;
       }
       // Check last 6 digits of phone (default generated password sent in share templates)
-      if (phoneLast6 && phoneLast6.length >= 4 && phoneLast6 === cleanInputPass) {
+      if (phoneLast6 && phoneLast6.length >= 4 && (phoneLast6 === cleanInputPass || cleanInputPass.endsWith(phoneLast6))) {
         authenticatedStudent = s;
         break;
       }
-      // Check full phone number as password
-      if (sPhoneDigits && cleanInputPassDigits && sPhoneDigits === cleanInputPassDigits) {
-        authenticatedStudent = s;
-        break;
+      // Check phone number match (with or without country code like +91)
+      if (sPhoneDigits && cleanInputPassDigits && cleanInputPassDigits.length >= 6) {
+        if (sPhoneDigits === cleanInputPassDigits || sPhoneDigits.endsWith(cleanInputPassDigits) || cleanInputPassDigits.endsWith(sPhoneDigits)) {
+          authenticatedStudent = s;
+          break;
+        }
       }
       // Check default fallback password "123456"
       if (cleanInputPass === "123456") {
