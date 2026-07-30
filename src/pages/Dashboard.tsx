@@ -300,13 +300,25 @@ export function Dashboard() {
                     <p className="text-slate-600 mb-8">Access your enrolled course modules here.</p>
                     
                     {(() => {
-                      const mainCourseVideo = (course?.libraryVideoUrl && course.libraryVideoUrl.trim() !== "") 
-                        ? course.libraryVideoUrl 
-                        : (courses.find(c => c.libraryVideoUrl && c.libraryVideoUrl.trim() !== "")?.libraryVideoUrl)
-                          || (course?.videoUrl && course.videoUrl.trim() !== "") 
-                            ? course.videoUrl 
-                            : (courses.find(c => c.videoUrl && c.videoUrl.trim() !== "")?.videoUrl)
-                            || "";
+                      const getCourseVideoUrl = () => {
+                        if (course?.libraryVideoUrl && course.libraryVideoUrl.trim() !== "") {
+                          return course.libraryVideoUrl.trim();
+                        }
+                        const anyLibraryVideo = courses.find(c => c.libraryVideoUrl && c.libraryVideoUrl.trim() !== "")?.libraryVideoUrl;
+                        if (anyLibraryVideo && anyLibraryVideo.trim() !== "") {
+                          return anyLibraryVideo.trim();
+                        }
+                        if (course?.videoUrl && course.videoUrl.trim() !== "") {
+                          return course.videoUrl.trim();
+                        }
+                        const anyVideo = courses.find(c => c.videoUrl && c.videoUrl.trim() !== "")?.videoUrl;
+                        if (anyVideo && anyVideo.trim() !== "") {
+                          return anyVideo.trim();
+                        }
+                        return "";
+                      };
+
+                      const mainCourseVideo = getCourseVideoUrl();
 
                       if (!mainCourseVideo) return null;
 
