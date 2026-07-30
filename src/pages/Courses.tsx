@@ -3,6 +3,7 @@ import { useStore } from "../context/StoreContext";
 import { Link } from "react-router-dom";
 import { Play, Lock, Clock } from "lucide-react";
 import ReactPlayer from "react-player";
+import { UniversalVideoPlayer } from "../components/UniversalVideoPlayer";
 import Hls from "hls.js";
 if (typeof window !== "undefined") {
   window.Hls = Hls;
@@ -139,33 +140,17 @@ function CourseCard({ course, formatDateString }: CourseCardProps) {
                   </div>
                 </div>
               );
-            } else if (ReactPlayer.canPlay(videoUrl) || videoUrl.toLowerCase().includes('.m3u8') || videoUrl.toLowerCase().includes('.mp4')) {
-              return (
-                <div className="w-full h-full relative bg-slate-900">
-                  <ReactPlayer 
-                    url={videoUrl}
-                    playing={true}
-                    controls={true}
-                    width="100%"
-                    height="100%"
-                    config={{ file: { forceHLS: videoUrl.toLowerCase().includes('.m3u8') } }}
-                    style={{ position: "absolute", top: 0, left: 0 }}
-                  />
-                  <div className="absolute bottom-3 left-3 bg-black/75 backdrop-blur-sm text-white text-xs px-2 py-1 rounded flex items-center gap-1.5 font-mono z-10 pointer-events-none">
-                    <Clock className="w-3 h-3 text-amber-400 animate-pulse" />
-                    <span>Preview: {formatTime(timeLeft)}</span>
-                  </div>
-                </div>
-              );
             } else {
               return (
                 <div className="w-full h-full relative bg-slate-900">
-                  <iframe
-                    src={getAutoplayUrl(videoUrl)}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    className="absolute inset-0 w-full h-full border-0"
-                  ></iframe>
+                  <UniversalVideoPlayer
+                    url={videoUrl}
+                    title={course.title}
+                    poster={course.imageUrl}
+                    autoPlay={true}
+                    controls={true}
+                    className="w-full h-full"
+                  />
                   <div className="absolute bottom-3 left-3 bg-black/75 backdrop-blur-sm text-white text-xs px-2 py-1 rounded flex items-center gap-1.5 font-mono z-10 pointer-events-none">
                     <Clock className="w-3 h-3 text-amber-400 animate-pulse" />
                     <span>Preview: {formatTime(timeLeft)}</span>
