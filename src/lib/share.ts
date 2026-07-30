@@ -60,3 +60,28 @@ export const shareToWhatsApp = (text: string, title?: string, url?: string) => {
   openExternalUrl(waUrl);
 };
 
+export const getCustomDomain = () => {
+  if (typeof window !== "undefined" && window.location.origin.includes("selvalakshmihealtheducation.in")) {
+    return window.location.origin;
+  }
+  return "https://www.selvalakshmihealtheducation.in";
+};
+
+export const getStudentLoginUrl = () => {
+  const domain = getCustomDomain();
+  const cleanDomain = domain.endsWith("/") ? domain.slice(0, -1) : domain;
+  return `${cleanDomain}/#/login`;
+};
+
+export const sendEmail = (email: string, subject: string, body: string, mode: 'gmail' | 'mailto' = 'gmail') => {
+  if (!email) return;
+  if (mode === 'gmail') {
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    openExternalUrl(gmailUrl);
+  } else {
+    const mailtoUrl = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    openExternalUrl(mailtoUrl);
+  }
+};
+
+

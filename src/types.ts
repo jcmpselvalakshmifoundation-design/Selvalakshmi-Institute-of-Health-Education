@@ -69,6 +69,8 @@ export type Student = {
   registrationDate: string;
   status: "pending" | "approved" | "rejected";
   paymentReference?: string;
+  paymentMode?: "cash" | "online" | "upi";
+  password?: string;
   quizResults?: Record<string, QuizResult>;
   healthTracker?: HealthTracker;
   assignmentVideoUrl?: string; // To handle "offline course record video need to upload" by student

@@ -186,13 +186,17 @@ export function Register() {
     }
   };
 
-  const submitCoursePayment = async (paymentRef: string) => {
+  const [paymentTab, setPaymentTab] = useState<"razorpay" | "upi" | "cash">("razorpay");
+  const [cashNote, setCashNote] = useState("");
+
+  const submitCoursePayment = async (paymentRef: string, paymentModeVal: "online" | "upi" | "cash" = "online") => {
     if (!createdStudentId) return;
     const existingStudent = students.find(s => s.id === createdStudentId);
     if (existingStudent) {
       await updateStudent({
         ...existingStudent,
-        paymentReference: paymentRef
+        paymentReference: paymentRef,
+        paymentMode: paymentModeVal
       });
     }
     setStep(3);
@@ -380,20 +384,27 @@ export function Register() {
             Please pay the registration fee of <strong>{feeString.includes('₹') ? feeString : `₹${feeString}`}</strong> to complete registration for <strong>{selectedCourseObj?.title}</strong>.
           </p>
 
-          <div className="flex border-b border-slate-150 mb-6 justify-center">
+          <div className="flex border-b border-slate-150 mb-6 justify-center gap-1 sm:gap-2">
             <button 
               type="button"
-              onClick={() => { setUseUpiFallback(false); setErrorMsg(null); }}
-              className={`pb-3 px-4 font-semibold text-sm transition-all border-b-2 ${!useUpiFallback ? 'border-sage-600 text-sage-600 font-bold' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+              onClick={() => { setPaymentTab("razorpay"); setUseUpiFallback(false); setErrorMsg(null); }}
+              className={`pb-3 px-2 sm:px-3 font-semibold text-xs sm:text-sm transition-all border-b-2 ${paymentTab === "razorpay" ? 'border-sage-600 text-sage-600 font-bold' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
             >
-              Razorpay Secure Checkout
+              Razorpay
             </button>
             <button 
               type="button"
-              onClick={() => { setUseUpiFallback(true); setErrorMsg(null); }}
-              className={`pb-3 px-4 font-semibold text-sm transition-all border-b-2 ${useUpiFallback ? 'border-sage-600 text-sage-600 font-bold' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+              onClick={() => { setPaymentTab("upi"); setUseUpiFallback(true); setErrorMsg(null); }}
+              className={`pb-3 px-2 sm:px-3 font-semibold text-xs sm:text-sm transition-all border-b-2 ${paymentTab === "upi" ? 'border-sage-600 text-sage-600 font-bold' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
             >
-              Direct UPI / GPay QR
+              Direct UPI / GPay
+            </button>
+            <button 
+              type="button"
+              onClick={() => { setPaymentTab("cash"); setErrorMsg(null); }}
+              className={`pb-3 px-2 sm:px-3 font-semibold text-xs sm:text-sm transition-all border-b-2 ${paymentTab === "cash" ? 'border-amber-600 text-amber-600 font-bold' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+            >
+              💵 Cash Mode
             </button>
           </div>
 
@@ -403,7 +414,7 @@ export function Register() {
             </div>
           )}
 
-          {!useUpiFallback ? (
+          {paymentTab === "razorpay" ? (
             <div className="space-y-4 max-w-sm mx-auto">
               <button
                 type="button"
@@ -423,10 +434,10 @@ export function Register() {
                 Clicking this will securely open the Razorpay payment window.
               </p>
               <p className="text-xs text-slate-400 mt-2">
-                If payment fails or "Failed to fetch" appears, switch to the <strong>Direct UPI / GPay QR</strong> tab above to complete booking.
+                If payment fails or "Failed to fetch" appears, switch to <strong>Direct UPI</strong> or <strong>Cash Mode</strong> tabs above.
               </p>
             </div>
-          ) : (
+          ) : paymentTab === "upi" ? (
             <div className="max-w-md mx-auto text-left">
               {gpayQrUrl ? (
                 <div className="flex flex-col items-center p-4 border border-slate-100 rounded-2xl bg-slate-50 mb-4">
@@ -461,7 +472,7 @@ export function Register() {
                     }
                     setLoadingPayment(true);
                     setErrorMsg(null);
-                    await submitCoursePayment(`Manual UPI Reference: ${upiRefNo}`);
+                    await submitCoursePayment(`Manual UPI Reference: ${upiRefNo}`, "upi");
                     setLoadingPayment(false);
                   }}
                   disabled={loadingPayment}
@@ -476,6 +487,53 @@ export function Register() {
                   )}
                 </button>
               </div>
+            </div>
+          ) : (
+            /* Cash Payment Mode */
+            <div className="max-w-md mx-auto text-left space-y-4">
+              <div className="p-4 bg-amber-50/80 border border-amber-200 rounded-xl space-y-2 text-sm text-amber-900">
+                <div className="flex items-center gap-2 font-bold text-amber-800 text-base">
+                  <span>💵 Cash Payment Instructions</span>
+                </div>
+                <p>
+                  Pay the registration fee of <strong>{feeString.includes('₹') ? feeString : `₹${feeString}`}</strong> directly by Cash at our Institute counter or authorized representative.
+                </p>
+                <p className="text-xs text-amber-700 bg-amber-100/60 p-2.5 rounded-lg border border-amber-200">
+                  ⚡ <strong>Notice:</strong> Once your Cash Payment is received and approved by the Admin, your <strong>Student ID</strong>, <strong>Password</strong>, and <strong>Course Login URL</strong> will be shared to your registered Email ID and WhatsApp number.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">CASH RECEIPT / NOTE (OPTIONAL)</label>
+                <input 
+                  type="text" 
+                  value={cashNote}
+                  onChange={(e) => setCashNote(e.target.value)}
+                  placeholder="e.g. Paid to counter staff / Receipt #1042"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                />
+              </div>
+
+              <button 
+                type="button"
+                onClick={async () => {
+                  setLoadingPayment(true);
+                  setErrorMsg(null);
+                  const refText = cashNote.trim() ? `Cash Payment (${cashNote.trim()})` : "Cash Payment Mode";
+                  await submitCoursePayment(refText, "cash");
+                  setLoadingPayment(false);
+                }}
+                disabled={loadingPayment}
+                className="w-full bg-amber-600 hover:bg-amber-700 text-white py-4 rounded-xl font-bold transition shadow-sm text-lg flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {loadingPayment ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" /> Submitting registration...
+                  </>
+                ) : (
+                  "Submit Registration (Cash Mode)"
+                )}
+              </button>
             </div>
           )}
         </div>

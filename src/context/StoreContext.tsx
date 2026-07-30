@@ -414,8 +414,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   const addStudent = async (studentData: Omit<Student, "id" | "registrationDate" | "status">) => {
+    const defaultPass = studentData.password || (studentData.phone ? studentData.phone.replace(/[^0-9]/g, '').slice(-6) : "123456");
     const newStudent: Student = {
       ...studentData,
+      password: defaultPass,
       id: `STU-${Date.now().toString().slice(-6)}`,
       registrationDate: new Date().toISOString(),
       status: "pending",

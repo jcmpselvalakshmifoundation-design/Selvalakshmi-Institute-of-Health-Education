@@ -12,7 +12,7 @@ import { cn } from "../lib/utils";
 import { StudentTracker } from "../components/StudentTracker";
 
 export function Dashboard() {
-  const { students, courses, videos, logoUrl, loggedStudentId, updateStudent, isAdmin, logoutStudent } = useStore();
+  const { students, courses, videos, logoUrl, loggedStudentId, updateStudent, isAdmin, logoutStudent, isLoading } = useStore();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<"id" | "videos" | "cert" | "tracker">("id");
   const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
@@ -46,7 +46,25 @@ export function Dashboard() {
   }
 
   if (!student) {
-    return <div className="min-h-[50vh] flex items-center justify-center">Loading student data...</div>;
+    if (isLoading) {
+      return (
+        <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
+          <div className="w-8 h-8 border-4 border-sage-600 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sage-800 font-medium text-sm">Loading your student portal...</p>
+        </div>
+      );
+    }
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-slate-700 font-medium">Session expired or student record not found.</p>
+        <button 
+          onClick={() => { logoutStudent(); navigate("/login"); }}
+          className="px-5 py-2.5 bg-sage-800 text-white rounded-xl font-bold text-xs hover:bg-sage-700 transition cursor-pointer"
+        >
+          Go to Login Page
+        </button>
+      </div>
+    );
   }
 
   const course = courses.find(c => c.id === student.courseId) || courses[0];

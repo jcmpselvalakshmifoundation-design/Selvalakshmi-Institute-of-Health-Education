@@ -2,10 +2,10 @@ import React, { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import { getOAuthToken } from "../lib/oauth";
-import { Users, BookOpen, Video as VideoIcon, Plus, Edit2, Trash2, X, Check, Image as ImageIcon, Upload, Share2, Copy, ListChecks, Activity, Headphones, Download, ExternalLink } from "lucide-react";
+import { Users, BookOpen, Video as VideoIcon, Plus, Edit2, Trash2, X, Check, Image as ImageIcon, Upload, Share2, Copy, ListChecks, Activity, Headphones, Download, ExternalLink, KeyRound, Mail } from "lucide-react";
 import { cn } from "../lib/utils";
 import { Course, Student, Video, Quiz } from "../types";
-import { shareToWhatsApp, openExternalUrl, generateReadableUrlParam } from "../lib/share";
+import { shareToWhatsApp, openExternalUrl, generateReadableUrlParam, sendEmail, getStudentLoginUrl, getCustomDomain } from "../lib/share";
 
 const formatDateString = (dateStr: string) => {
   if (!dateStr) return "";
@@ -130,6 +130,26 @@ export function Admin() {
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
   const [editingStudentData, setEditingStudentData] = useState<Student | null>(null);
   const [viewingTrackerStudentId, setViewingTrackerStudentId] = useState<string | null>(null);
+  const [sharingStudent, setSharingStudent] = useState<Student | null>(null);
+  const [customPasswordForShare, setCustomPasswordForShare] = useState<string>("");
+  const [customLoginUrlForShare, setCustomLoginUrlForShare] = useState<string>("");
+  const [copiedCredentials, setCopiedCredentials] = useState<boolean>(false);
+
+  // Student filtering & bulk delete state
+  const [studentSearchTerm, setStudentSearchTerm] = useState<string>("");
+  const [studentStatusFilter, setStudentStatusFilter] = useState<string>("all");
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
+  const [isDeletingBatch, setIsDeletingBatch] = useState<boolean>(false);
+  const [showBatchDeleteModal, setShowBatchDeleteModal] = useState<boolean>(false);
+
+  const openShareCredentialsModal = (st: Student, overridePass?: string) => {
+    const pass = overridePass || st.password || st.phone.replace(/[^0-9]/g, '').slice(-6) || "123456";
+    setSharingStudent(st);
+    setCustomPasswordForShare(pass);
+    setCustomLoginUrlForShare(getStudentLoginUrl());
+    setCopiedCredentials(false);
+  };
 
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
   const [editingCourseData, setEditingCourseData] = useState<Course | null>(null);
@@ -580,136 +600,294 @@ ${videoLineTa}${testimonyLineTa}${posterLineTa}
           <div className="flex-1">
             {activeTab === "registrations" && (
               <div className="space-y-6">
-                <h2 className="text-2xl font-serif font-bold text-sage-900">Student Registrations</h2>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-2xl font-serif font-bold text-sage-900">Student Registrations</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Manage, approve, edit, and delete student course registrations.
+                    </p>
+                  </div>
+
+                  {selectedStudentIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowBatchDeleteModal(true)}
+                      className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer animate-fade-in"
+                    >
+                      <Trash2 className="w-4 h-4" /> Delete Selected ({selectedStudentIds.length})
+                    </button>
+                  )}
+                </div>
+
+                {/* Filter and Search Bar */}
+                <div className="bg-white p-4 rounded-xl shadow-sm border border-sage-200 flex flex-col md:flex-row gap-3 items-center justify-between">
+                  <div className="relative w-full md:w-80">
+                    <input
+                      type="text"
+                      placeholder="Search student by name, ID, email, phone..."
+                      value={studentSearchTerm}
+                      onChange={(e) => setStudentSearchTerm(e.target.value)}
+                      className="w-full pl-3 pr-8 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-sage-500"
+                    />
+                    {studentSearchTerm && (
+                      <button 
+                        onClick={() => setStudentSearchTerm("")}
+                        className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-slate-600">Status:</span>
+                      <select
+                        value={studentStatusFilter}
+                        onChange={(e) => setStudentStatusFilter(e.target.value)}
+                        className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-medium outline-none focus:ring-2 focus:ring-sage-500"
+                      >
+                        <option value="all">All Registrations ({students.length})</option>
+                        <option value="pending">Pending ({students.filter(s => (s.status || "pending") === "pending").length})</option>
+                        <option value="approved">Approved ({students.filter(s => s.status === "approved").length})</option>
+                        <option value="rejected">Rejected ({students.filter(s => s.status === "rejected").length})</option>
+                      </select>
+                    </div>
+
+                    <span className="text-xs bg-sage-100 text-sage-800 font-bold px-2.5 py-1 rounded-full border border-sage-200 whitespace-nowrap">
+                      Showing {students.filter(st => {
+                        const matchesSearch = !studentSearchTerm.trim() || st.firstName.toLowerCase().includes(studentSearchTerm.toLowerCase()) || st.lastName.toLowerCase().includes(studentSearchTerm.toLowerCase()) || st.id.toLowerCase().includes(studentSearchTerm.toLowerCase()) || st.email.toLowerCase().includes(studentSearchTerm.toLowerCase()) || st.phone.includes(studentSearchTerm);
+                        const matchesStatus = studentStatusFilter === "all" || (st.status || "pending") === studentStatusFilter;
+                        return matchesSearch && matchesStatus;
+                      }).length} of {students.length}
+                    </span>
+                  </div>
+                </div>
+
                 {students.length === 0 ? (
                   <p className="text-slate-600 bg-white p-6 rounded-xl border border-sage-100">No students registered yet.</p>
                 ) : (
                   <div className="bg-white rounded-xl shadow-sm border border-sage-100 overflow-hidden">
-                    <table className="w-full text-left text-sm">
-                      <thead className="bg-sage-50 text-sage-800 border-b border-sage-200">
-                        <tr>
-                          <th className="p-4 font-semibold">ID</th>
-                          <th className="p-4 font-semibold">Name</th>
-                          <th className="p-4 font-semibold">Location</th>
-                          <th className="p-4 font-semibold">Contact</th>
-                          <th className="p-4 font-semibold">Course</th>
-                          <th className="p-4 font-semibold">Date</th>
-                          <th className="p-4 font-semibold">Status</th>
-                          <th className="p-4 font-semibold text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-sage-100">
-                        {students.map(student => {
-                          const course = courses.find(c => c.id === student.courseId);
-                          const isEditing = editingStudentId === student.id;
+                    {(() => {
+                      const filteredStudents = students.filter(st => {
+                        const matchesSearch = !studentSearchTerm.trim() || st.firstName.toLowerCase().includes(studentSearchTerm.toLowerCase()) || st.lastName.toLowerCase().includes(studentSearchTerm.toLowerCase()) || st.id.toLowerCase().includes(studentSearchTerm.toLowerCase()) || st.email.toLowerCase().includes(studentSearchTerm.toLowerCase()) || st.phone.includes(studentSearchTerm);
+                        const matchesStatus = studentStatusFilter === "all" || (st.status || "pending") === studentStatusFilter;
+                        return matchesSearch && matchesStatus;
+                      });
 
-                          if (isEditing && editingStudentData) {
-                            return (
-                              <tr key={student.id} className="bg-sage-50/50">
-                                <td className="p-4 font-mono text-sage-600">{student.id}</td>
-                                <td className="p-4">
-                                  <div className="flex flex-col gap-1">
-                                    <input type="text" className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.firstName} onChange={(e) => setEditingStudentData({...editingStudentData, firstName: e.target.value})} placeholder="First Name" />
-                                    <input type="text" className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.lastName} onChange={(e) => setEditingStudentData({...editingStudentData, lastName: e.target.value})} placeholder="Last Name" />
-                                  </div>
-                                </td>
-                                <td className="p-4">
-                                  <div className="flex flex-col gap-1">
-                                    <input type="text" className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.place || ''} onChange={(e) => setEditingStudentData({...editingStudentData, place: e.target.value})} placeholder="Place" />
-                                    <input type="text" className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.country || ''} onChange={(e) => setEditingStudentData({...editingStudentData, country: e.target.value})} placeholder="Country" />
-                                  </div>
-                                </td>
-                                <td className="p-4">
-                                  <input type="email" className="w-full px-2 py-1 border rounded mb-1 text-xs" value={editingStudentData.email} onChange={(e) => setEditingStudentData({...editingStudentData, email: e.target.value})} placeholder="Email" />
-                                  <input type="text" className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.phone} onChange={(e) => setEditingStudentData({...editingStudentData, phone: e.target.value})} placeholder="Phone" />
-                                </td>
-                                <td className="p-4">
-                                  <select className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.courseId} onChange={(e) => setEditingStudentData({...editingStudentData, courseId: e.target.value})}>
-                                    {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
-                                  </select>
-                                </td>
-                                <td className="p-4 text-slate-500 whitespace-nowrap">{new Date(student.registrationDate).toLocaleDateString()}</td>
-                                <td className="p-4">
-                                  <select className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.status} onChange={(e) => setEditingStudentData({...editingStudentData, status: e.target.value as "pending"|"approved"|"rejected"})}>
-                                    <option value="pending">Pending</option>
-                                    <option value="approved">Approved</option>
-                                    <option value="rejected">Rejected</option>
-                                  </select>
-                                </td>
-                                <td className="p-4 flex gap-2 justify-end">
-                                  <button onClick={() => { updateStudent(editingStudentData); setEditingStudentId(null); }} className="p-1 text-green-600 hover:bg-green-50 rounded"><Check className="w-5 h-5"/></button>
-                                  <button onClick={() => setEditingStudentId(null)} className="p-1 text-slate-400 hover:bg-slate-100 rounded"><X className="w-5 h-5"/></button>
-                                </td>
+                      const allFilteredSelected = filteredStudents.length > 0 && filteredStudents.every(st => selectedStudentIds.includes(st.id));
+
+                      if (filteredStudents.length === 0) {
+                        return (
+                          <div className="p-8 text-center text-slate-500 text-sm">
+                            No student registrations found matching your filter criteria.
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-sm">
+                            <thead className="bg-sage-50 text-sage-800 border-b border-sage-200 text-xs">
+                              <tr>
+                                <th className="p-4 w-10 text-center">
+                                  <input 
+                                    type="checkbox"
+                                    checked={allFilteredSelected}
+                                    onChange={() => {
+                                      if (allFilteredSelected) {
+                                        setSelectedStudentIds([]);
+                                      } else {
+                                        setSelectedStudentIds(filteredStudents.map(st => st.id));
+                                      }
+                                    }}
+                                    className="rounded text-sage-600 focus:ring-sage-500 cursor-pointer w-4 h-4"
+                                    title="Select all filtered registrations"
+                                  />
+                                </th>
+                                <th className="p-4 font-semibold">ID</th>
+                                <th className="p-4 font-semibold">Name</th>
+                                <th className="p-4 font-semibold">Location</th>
+                                <th className="p-4 font-semibold">Contact & Payment</th>
+                                <th className="p-4 font-semibold">Course</th>
+                                <th className="p-4 font-semibold">Date</th>
+                                <th className="p-4 font-semibold">Status</th>
+                                <th className="p-4 font-semibold text-right">Actions</th>
                               </tr>
-                            )
-                          }
+                            </thead>
+                            <tbody className="divide-y divide-sage-100">
+                              {filteredStudents.map(student => {
+                                const course = courses.find(c => c.id === student.courseId);
+                                const isEditing = editingStudentId === student.id;
+                                const isSelected = selectedStudentIds.includes(student.id);
 
-                          return (
-                            <tr key={student.id} className="hover:bg-slate-50 transition">
-                              <td className="p-4 font-mono text-sage-600">{student.id}</td>
-                              <td className="p-4 font-medium text-slate-800">{student.firstName} {student.lastName}</td>
-                              <td className="p-4">
-                                <div>{student.place || '-'}</div>
-                                <div className="text-slate-500">{student.country || '-'}</div>
-                              </td>
-                              <td className="p-4">
-                                <div>{student.email}</div>
-                                <div className="text-slate-500">{student.phone}</div>
-                                {student.paymentReference && (
-                                  <div className="text-xs bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded mt-1 font-mono inline-block break-all max-w-[200px]">
-                                    {student.paymentReference}
-                                  </div>
-                                )}
-                                {course?.isOffline && (
-                                  <div className="mt-2">
-                                    {student.bloodReportUrl ? (
-                                      <a 
-                                        href={student.bloodReportUrl} 
-                                        download={`Blood_Report_${student.firstName}_${student.lastName}.pdf`}
-                                        target="_blank" 
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-[11px] text-red-700 bg-red-50 hover:bg-red-100 px-2 py-0.5 rounded font-semibold border border-red-200"
-                                        title="View/Download Blood Report"
-                                      >
-                                        <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse inline-block shrink-0" />
-                                        🩸 Blood Report
-                                      </a>
-                                    ) : (
-                                      <span className="text-[11px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded border border-amber-100 font-medium inline-block">
-                                        ⚠️ Report Missing
+                                if (isEditing && editingStudentData) {
+                                  return (
+                                    <tr key={student.id} className="bg-sage-50/50">
+                                      <td className="p-4 text-center"></td>
+                                      <td className="p-4 font-mono text-sage-600">{student.id}</td>
+                                      <td className="p-4">
+                                        <div className="flex flex-col gap-1">
+                                          <input type="text" className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.firstName} onChange={(e) => setEditingStudentData({...editingStudentData, firstName: e.target.value})} placeholder="First Name" />
+                                          <input type="text" className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.lastName} onChange={(e) => setEditingStudentData({...editingStudentData, lastName: e.target.value})} placeholder="Last Name" />
+                                        </div>
+                                      </td>
+                                      <td className="p-4">
+                                        <div className="flex flex-col gap-1">
+                                          <input type="text" className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.place || ''} onChange={(e) => setEditingStudentData({...editingStudentData, place: e.target.value})} placeholder="Place" />
+                                          <input type="text" className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.country || ''} onChange={(e) => setEditingStudentData({...editingStudentData, country: e.target.value})} placeholder="Country" />
+                                        </div>
+                                      </td>
+                                      <td className="p-4">
+                                        <input type="email" className="w-full px-2 py-1 border rounded mb-1 text-xs" value={editingStudentData.email} onChange={(e) => setEditingStudentData({...editingStudentData, email: e.target.value})} placeholder="Email" />
+                                        <input type="text" className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.phone} onChange={(e) => setEditingStudentData({...editingStudentData, phone: e.target.value})} placeholder="Phone" />
+                                      </td>
+                                      <td className="p-4">
+                                        <select className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.courseId} onChange={(e) => setEditingStudentData({...editingStudentData, courseId: e.target.value})}>
+                                          {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
+                                        </select>
+                                      </td>
+                                      <td className="p-4 text-slate-500 whitespace-nowrap">{new Date(student.registrationDate).toLocaleDateString()}</td>
+                                      <td className="p-4">
+                                        <select className="w-full px-2 py-1 border rounded text-xs" value={editingStudentData.status} onChange={(e) => setEditingStudentData({...editingStudentData, status: e.target.value as "pending"|"approved"|"rejected"})}>
+                                          <option value="pending">Pending</option>
+                                          <option value="approved">Approved</option>
+                                          <option value="rejected">Rejected</option>
+                                        </select>
+                                      </td>
+                                      <td className="p-4 flex gap-2 justify-end">
+                                        <button onClick={() => { updateStudent(editingStudentData); setEditingStudentId(null); }} className="p-1 text-green-600 hover:bg-green-50 rounded" title="Save Changes"><Check className="w-5 h-5"/></button>
+                                        <button onClick={() => setEditingStudentId(null)} className="p-1 text-slate-400 hover:bg-slate-100 rounded" title="Cancel"><X className="w-5 h-5"/></button>
+                                      </td>
+                                    </tr>
+                                  );
+                                }
+
+                                return (
+                                  <tr key={student.id} className={cn("hover:bg-slate-50 transition", isSelected && "bg-sage-50/60")}>
+                                    <td className="p-4 text-center">
+                                      <input 
+                                        type="checkbox"
+                                        checked={isSelected}
+                                        onChange={() => {
+                                          if (isSelected) {
+                                            setSelectedStudentIds(selectedStudentIds.filter(sId => sId !== student.id));
+                                          } else {
+                                            setSelectedStudentIds([...selectedStudentIds, student.id]);
+                                          }
+                                        }}
+                                        className="rounded text-sage-600 focus:ring-sage-500 cursor-pointer w-4 h-4"
+                                      />
+                                    </td>
+                                    <td className="p-4 font-mono text-sage-600 font-bold">{student.id}</td>
+                                    <td className="p-4 font-medium text-slate-800">{student.firstName} {student.lastName}</td>
+                                    <td className="p-4">
+                                      <div>{student.place || '-'}</div>
+                                      <div className="text-slate-500 text-xs">{student.country || '-'}</div>
+                                    </td>
+                                    <td className="p-4">
+                                      <div>{student.email}</div>
+                                      <div className="text-slate-500">{student.phone}</div>
+                                      <div className="flex flex-wrap items-center gap-1 mt-1">
+                                        {student.paymentMode === "cash" ? (
+                                          <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded border border-amber-300">
+                                            💵 Cash Mode
+                                          </span>
+                                        ) : student.paymentMode === "upi" ? (
+                                          <span className="text-[10px] bg-purple-100 text-purple-800 font-bold px-1.5 py-0.5 rounded border border-purple-200">
+                                            📲 Direct UPI
+                                          </span>
+                                        ) : (
+                                          <span className="text-[10px] bg-slate-100 text-slate-700 font-bold px-1.5 py-0.5 rounded border border-slate-200">
+                                            💳 Online
+                                          </span>
+                                        )}
+                                        {student.paymentReference && (
+                                          <span className="text-xs bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono inline-block break-all max-w-[180px]">
+                                            {student.paymentReference}
+                                          </span>
+                                        )}
+                                      </div>
+                                      {course?.isOffline && (
+                                        <div className="mt-2">
+                                          {student.bloodReportUrl ? (
+                                            <a 
+                                              href={student.bloodReportUrl} 
+                                              download={`Blood_Report_${student.firstName}_${student.lastName}.pdf`}
+                                              target="_blank" 
+                                              rel="noopener noreferrer"
+                                              className="inline-flex items-center gap-1 text-[11px] text-red-700 bg-red-50 hover:bg-red-100 px-2 py-0.5 rounded font-semibold border border-red-200"
+                                              title="View/Download Blood Report"
+                                            >
+                                              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse inline-block shrink-0" />
+                                              🩸 Blood Report
+                                            </a>
+                                          ) : (
+                                            <span className="text-[11px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded border border-amber-100 font-medium inline-block">
+                                              ⚠️ Report Missing
+                                            </span>
+                                          )}
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td className="p-4 font-medium">{course ? course.title : student.courseId}</td>
+                                    <td className="p-4 text-slate-500 whitespace-nowrap text-xs">{new Date(student.registrationDate).toLocaleDateString()}</td>
+                                    <td className="p-4">
+                                      <span className={cn(
+                                        "px-2 py-1 text-xs font-medium rounded-full inline-block",
+                                        (student.status || "pending") === "approved" && "bg-green-100 text-green-700 font-bold",
+                                        (student.status || "pending") === "pending" && "bg-yellow-100 text-yellow-700 font-bold",
+                                        (student.status || "pending") === "rejected" && "bg-red-100 text-red-700 font-bold"
+                                      )}>
+                                        {(student.status || "pending").charAt(0).toUpperCase() + (student.status || "pending").slice(1)}
                                       </span>
-                                    )}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="p-4">{course ? course.title : student.courseId}</td>
-                              <td className="p-4 text-slate-500 whitespace-nowrap">{new Date(student.registrationDate).toLocaleDateString()}</td>
-                              <td className="p-4">
-                                <span className={cn(
-                                  "px-2 py-1 text-xs font-medium rounded-full",
-                                  (student.status || "pending") === "approved" && "bg-green-100 text-green-700",
-                                  (student.status || "pending") === "pending" && "bg-yellow-100 text-yellow-700",
-                                  (student.status || "pending") === "rejected" && "bg-red-100 text-red-700"
-                                )}>
-                                  {(student.status || "pending").charAt(0).toUpperCase() + (student.status || "pending").slice(1)}
-                                </span>
-                              </td>
-                              <td className="p-4 flex gap-1 justify-end opacity-50 hover:opacity-100">
-                                {(student.status || "pending") === "pending" && (
-                                  <>
-                                    <button title="Approve" onClick={() => updateStudent({...student, status: "approved"})} className="p-1 text-green-600 hover:bg-green-50 rounded"><Check className="w-4 h-4"/></button>
-                                    <button title="Reject" onClick={() => updateStudent({...student, status: "rejected"})} className="p-1 text-red-600 hover:bg-red-50 rounded"><X className="w-4 h-4"/></button>
-                                  </>
-                                )}
-                                <button title="View Tracker" onClick={() => setViewingTrackerStudentId(student.id)} className="p-1 text-sage-600 hover:bg-sage-50 rounded"><Activity className="w-4 h-4"/></button>
-                                <button onClick={() => { setEditingStudentId(student.id); setEditingStudentData(student); }} className="p-1 text-blue-600 hover:bg-blue-50 rounded"><Edit2 className="w-4 h-4"/></button>
-                                <button onClick={() => { if(window.confirm('Delete this registration?')) deleteStudent(student.id); }} className="p-1 text-red-600 hover:bg-red-50 rounded"><Trash2 className="w-4 h-4"/></button>
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
+                                    </td>
+                                    <td className="p-4">
+                                      <div className="flex flex-wrap gap-1.5 justify-end items-center">
+                                        {(student.status || "pending") === "pending" && (
+                                          <>
+                                            <button 
+                                              title="Approve & Share Login Credentials" 
+                                              onClick={async () => {
+                                                const pass = student.password || student.phone.replace(/[^0-9]/g, '').slice(-6) || "123456";
+                                                await updateStudent({...student, status: "approved", password: pass});
+                                                openShareCredentialsModal({...student, status: "approved", password: pass}, pass);
+                                              }} 
+                                              className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-bold transition flex items-center gap-1 shadow-sm cursor-pointer"
+                                            >
+                                              <Check className="w-3.5 h-3.5"/> Approve & Share
+                                            </button>
+                                            <button title="Reject" onClick={() => updateStudent({...student, status: "rejected"})} className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"><X className="w-4 h-4"/></button>
+                                          </>
+                                        )}
+                                        <button 
+                                          title="Reshare Login Credentials (WhatsApp/Email)" 
+                                          onClick={() => openShareCredentialsModal(student)} 
+                                          className="px-2.5 py-1 text-emerald-800 hover:bg-emerald-100 bg-emerald-50 border border-emerald-300 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer shadow-2xs whitespace-nowrap"
+                                        >
+                                          <Share2 className="w-3.5 h-3.5 text-emerald-600" /> Reshare Login
+                                        </button>
+                                        <button title="View Health Tracker" onClick={() => setViewingTrackerStudentId(student.id)} className="p-1 text-sage-600 hover:bg-sage-50 rounded cursor-pointer"><Activity className="w-4 h-4"/></button>
+                                        <button title="Edit Student Record" onClick={() => { setEditingStudentId(student.id); setEditingStudentData(student); }} className="p-1 text-blue-600 hover:bg-blue-50 rounded cursor-pointer"><Edit2 className="w-4 h-4"/></button>
+                                        
+                                        {/* Prominent Red Delete Registration Button */}
+                                        <button 
+                                          onClick={() => setStudentToDelete(student)} 
+                                          className="px-2 py-1 text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded text-xs font-bold flex items-center gap-1 transition cursor-pointer"
+                                          title="Delete Student Registration"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" /> Delete
+                                        </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
               </div>
@@ -2890,6 +3068,302 @@ ${videoLineTa}${testimonyLineTa}${posterLineTa}
                     >
                       Save Quiz
                     </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Share Student Login Credentials Modal */}
+            {sharingStudent && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+                <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden relative border border-sage-100">
+                  <div className="bg-sage-900 text-white p-5 flex justify-between items-center">
+                    <div className="flex items-center gap-2">
+                      <KeyRound className="w-5 h-5 text-amber-400" />
+                      <h3 className="text-lg font-serif font-bold">Share Student Login Details</h3>
+                    </div>
+                    <button 
+                      onClick={() => setSharingStudent(null)} 
+                      className="text-slate-300 hover:text-white transition p-1"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="p-6 space-y-5">
+                    <div className="bg-sage-50/60 border border-sage-200 rounded-xl p-4 space-y-2">
+                      <div className="text-xs font-bold text-sage-700 uppercase tracking-wider">Student Profile</div>
+                      <div className="font-bold text-slate-900 text-base">{sharingStudent.firstName} {sharingStudent.lastName}</div>
+                      <div className="text-xs text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+                        <span>📧 {sharingStudent.email}</span>
+                        <span>📱 {sharingStudent.phone}</span>
+                      </div>
+                      <div className="text-xs text-sage-800 font-medium">
+                        Course: <strong>{courses.find(c => c.id === sharingStudent.courseId)?.title || sharingStudent.courseId}</strong>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-600 mb-1">STUDENT ID</label>
+                        <input 
+                          type="text" 
+                          readOnly 
+                          value={sharingStudent.id} 
+                          className="w-full px-3 py-2 bg-slate-100 border border-slate-300 rounded-lg text-sm font-mono font-bold text-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-600 mb-1">LOGIN PASSWORD (EDITABLE)</label>
+                        <div className="flex gap-2">
+                          <input 
+                            type="text" 
+                            value={customPasswordForShare} 
+                            onChange={(e) => setCustomPasswordForShare(e.target.value)}
+                            placeholder="Enter password" 
+                            className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono font-bold text-slate-900 focus:ring-2 focus:ring-sage-500 outline-none bg-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!customPasswordForShare.trim()) return;
+                              await updateStudent({ ...sharingStudent, password: customPasswordForShare.trim() });
+                              alert("Password saved for student!");
+                            }}
+                            className="bg-slate-800 hover:bg-slate-900 text-white px-3 py-2 rounded-lg text-xs font-semibold transition cursor-pointer"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-600 mb-1">COURSE LOGIN URL</label>
+                        <input 
+                          type="text" 
+                          value={customLoginUrlForShare || getStudentLoginUrl()} 
+                          onChange={(e) => setCustomLoginUrlForShare(e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 font-mono outline-none focus:ring-2 focus:ring-sage-500"
+                          placeholder="https://www.selvalakshmihealtheducation.in/#/login"
+                        />
+                        <p className="text-[10px] text-slate-500 mt-1">Shared with students as their direct portal login link.</p>
+                      </div>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="pt-3 border-t border-slate-150 space-y-2">
+                      <div className="text-xs font-semibold text-slate-500 mb-2">Share details via:</div>
+                      
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const courseTitle = courses.find(c => c.id === sharingStudent.courseId)?.title || sharingStudent.courseId;
+                          const loginUrl = customLoginUrlForShare.trim() || getStudentLoginUrl();
+                          const msg = 
+                            `🌟 *Selvalakshmi Institute of Health Education* 🌟\n\n` +
+                            `Hello ${sharingStudent.firstName} ${sharingStudent.lastName},\n` +
+                            `Your course registration for *${courseTitle}* has been APPROVED!\n\n` +
+                            `🔐 *Your Course Login Credentials:*\n` +
+                            `🆔 *Student ID:* ${sharingStudent.id}\n` +
+                            `🔑 *Password:* ${customPasswordForShare || sharingStudent.password || "123456"}\n` +
+                            `🌐 *Course Login URL:* ${loginUrl}\n\n` +
+                            `Please visit the link above to login and access your course materials and video lessons.\n\nThank you!`;
+
+                          const cleanPhone = sharingStudent.phone.replace(/[^0-9]/g, '');
+                          const formattedPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+                          openExternalUrl(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`);
+                        }}
+                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer"
+                      >
+                        <Share2 className="w-4 h-4" /> Send via WhatsApp
+                      </button>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const courseTitle = courses.find(c => c.id === sharingStudent.courseId)?.title || sharingStudent.courseId;
+                            const loginUrl = customLoginUrlForShare.trim() || getStudentLoginUrl();
+                            const subject = `Your Course Login Credentials - Selvalakshmi Institute`;
+                            const body = 
+                              `Dear ${sharingStudent.firstName} ${sharingStudent.lastName},\n\n` +
+                              `Your registration for ${courseTitle} at Selvalakshmi Institute of Health Education has been APPROVED!\n\n` +
+                              `Here are your student login credentials:\n\n` +
+                              `Student ID: ${sharingStudent.id}\n` +
+                              `Password: ${customPasswordForShare || sharingStudent.password || "123456"}\n` +
+                              `Course Login URL: ${loginUrl}\n\n` +
+                              `Please visit the login URL to access your course content and video lessons.\n\n` +
+                              `Warm regards,\nSelvalakshmi Institute of Health Education`;
+
+                            // Copy text first so user can paste if browser blocks webmail
+                            navigator.clipboard.writeText(`To: ${sharingStudent.email}\nSubject: ${subject}\n\n${body}`);
+                            sendEmail(sharingStudent.email, subject, body, 'gmail');
+                          }}
+                          className="bg-red-600 hover:bg-red-700 text-white py-2.5 px-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer"
+                        >
+                          <Mail className="w-4 h-4" /> Gmail Web Mail
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const courseTitle = courses.find(c => c.id === sharingStudent.courseId)?.title || sharingStudent.courseId;
+                            const loginUrl = customLoginUrlForShare.trim() || getStudentLoginUrl();
+                            const subject = `Your Course Login Credentials - Selvalakshmi Institute`;
+                            const body = 
+                              `Dear ${sharingStudent.firstName} ${sharingStudent.lastName},\n\n` +
+                              `Your registration for ${courseTitle} at Selvalakshmi Institute of Health Education has been APPROVED!\n\n` +
+                              `Here are your student login credentials:\n\n` +
+                              `Student ID: ${sharingStudent.id}\n` +
+                              `Password: ${customPasswordForShare || sharingStudent.password || "123456"}\n` +
+                              `Course Login URL: ${loginUrl}\n\n` +
+                              `Please visit the login URL to access your course content and video lessons.\n\n` +
+                              `Warm regards,\nSelvalakshmi Institute of Health Education`;
+
+                            sendEmail(sharingStudent.email, subject, body, 'mailto');
+                          }}
+                          className="bg-blue-600 hover:bg-blue-700 text-white py-2.5 px-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer"
+                        >
+                          <Mail className="w-4 h-4" /> Mail App (mailto)
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const courseTitle = courses.find(c => c.id === sharingStudent.courseId)?.title || sharingStudent.courseId;
+                          const loginUrl = customLoginUrlForShare.trim() || getStudentLoginUrl();
+                          const textToCopy = 
+                            `Selvalakshmi Institute of Health Education\n` +
+                            `Student: ${sharingStudent.firstName} ${sharingStudent.lastName}\n` +
+                            `Email: ${sharingStudent.email}\n` +
+                            `Course: ${courseTitle}\n` +
+                            `Student ID: ${sharingStudent.id}\n` +
+                            `Password: ${customPasswordForShare || sharingStudent.password || "123456"}\n` +
+                            `Login URL: ${loginUrl}`;
+
+                          navigator.clipboard.writeText(textToCopy);
+                          setCopiedCredentials(true);
+                          setTimeout(() => setCopiedCredentials(false), 2500);
+                        }}
+                        className="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 py-2.5 px-3 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer border border-slate-300"
+                      >
+                        <Copy className="w-4 h-4" /> {copiedCredentials ? "Copied Credentials to Clipboard!" : "Copy Full Details to Clipboard"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Delete Single Student Registration Confirmation Modal */}
+            {studentToDelete && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+                <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden border border-red-200">
+                  <div className="bg-red-600 text-white p-5 flex justify-between items-center">
+                    <div className="flex items-center gap-2 font-bold text-lg">
+                      <Trash2 className="w-5 h-5 text-white" /> Delete Registration
+                    </div>
+                    <button 
+                      onClick={() => setStudentToDelete(null)}
+                      className="text-white/80 hover:text-white transition p-1"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="p-6 space-y-4">
+                    <p className="text-slate-700 text-sm">
+                      Are you sure you want to permanently delete this student registration? This action cannot be undone.
+                    </p>
+
+                    <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs space-y-1">
+                      <div className="font-bold text-red-900 text-sm">{studentToDelete.firstName} {studentToDelete.lastName}</div>
+                      <div className="text-slate-600">ID: <span className="font-mono font-bold text-slate-800">{studentToDelete.id}</span></div>
+                      <div className="text-slate-600">Email: {studentToDelete.email}</div>
+                      <div className="text-slate-600">Course: {courses.find(c => c.id === studentToDelete.courseId)?.title || studentToDelete.courseId}</div>
+                    </div>
+
+                    <div className="flex gap-3 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setStudentToDelete(null)}
+                        className="flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs transition cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!studentToDelete) return;
+                          await deleteStudent(studentToDelete.id);
+                          setSelectedStudentIds(prev => prev.filter(id => id !== studentToDelete.id));
+                          setStudentToDelete(null);
+                        }}
+                        className="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-xs shadow-sm transition flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" /> Permanently Delete
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Batch Delete Selected Students Confirmation Modal */}
+            {showBatchDeleteModal && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+                <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden border border-red-200">
+                  <div className="bg-red-600 text-white p-5 flex justify-between items-center">
+                    <div className="flex items-center gap-2 font-bold text-lg">
+                      <Trash2 className="w-5 h-5 text-white" /> Delete {selectedStudentIds.length} Registrations
+                    </div>
+                    <button 
+                      onClick={() => setShowBatchDeleteModal(false)}
+                      className="text-white/80 hover:text-white transition p-1"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="p-6 space-y-4">
+                    <p className="text-slate-700 text-sm">
+                      Are you sure you want to permanently delete <strong className="text-red-700">{selectedStudentIds.length} selected student registration(s)</strong>?
+                    </p>
+                    <p className="text-xs text-slate-500 bg-amber-50 border border-amber-200 p-2.5 rounded-lg">
+                      ⚠️ This will permanently remove all selected student profile records and login permissions.
+                    </p>
+
+                    <div className="flex gap-3 pt-2">
+                      <button
+                        type="button"
+                        disabled={isDeletingBatch}
+                        onClick={() => setShowBatchDeleteModal(false)}
+                        className="flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs transition cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isDeletingBatch}
+                        onClick={async () => {
+                          setIsDeletingBatch(true);
+                          try {
+                            await Promise.all(selectedStudentIds.map(id => deleteStudent(id)));
+                            setSelectedStudentIds([]);
+                            setShowBatchDeleteModal(false);
+                          } catch (err) {
+                            console.error("Batch delete error:", err);
+                          } finally {
+                            setIsDeletingBatch(false);
+                          }
+                        }}
+                        className="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-xs shadow-sm transition flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-4 h-4" /> {isDeletingBatch ? "Deleting..." : `Delete ${selectedStudentIds.length} Records`}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
