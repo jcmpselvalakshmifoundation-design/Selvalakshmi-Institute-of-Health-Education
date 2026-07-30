@@ -209,9 +209,14 @@ export function Admin() {
     e.preventDefault();
     if (!newCourse.id) newCourse.id = newCourse.title.toLowerCase().replace(/\s+/g, '-');
     
-    const finalUrl = convertToEmbedUrl(newCourse.videoUrl);
+    const rawUrl = newCourse.libraryVideoUrl || newCourse.videoUrl;
+    const finalUrl = convertToEmbedUrl(rawUrl);
     
-    addCourse({...newCourse, videoUrl: finalUrl});
+    addCourse({
+      ...newCourse,
+      libraryVideoUrl: finalUrl,
+      videoUrl: finalUrl
+    });
     setShowCourseForm(false);
     setNewCourse({ id: "", title: "", duration: "", description: "", imageUrl: "", videoUrl: "", libraryVideoUrl: "", fee: "", launchDate: "", isWebinar: false, isOffline: false, meetLink: "", trackerPdfUrl: "" });
   };
@@ -1118,11 +1123,11 @@ ${videoLineTa}${testimonyLineTa}${posterLineTa}
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">Course Video / Playlist Link (Plays in Student Portal)</label>
                         <div className="flex gap-2">
-                          <input type="url" className="flex-1 px-3 py-2 border rounded-md text-sm" value={newCourse.libraryVideoUrl || ''} onChange={e => setNewCourse({...newCourse, libraryVideoUrl: e.target.value})} placeholder="Video / Playlist Link (e.g. m3u8, mp4, YouTube)" />
+                          <input type="url" className="flex-1 px-3 py-2 border rounded-md text-sm" value={newCourse.libraryVideoUrl || newCourse.videoUrl || ''} onChange={e => setNewCourse({...newCourse, libraryVideoUrl: e.target.value, videoUrl: e.target.value})} placeholder="Video / Playlist Link (e.g. m3u8, mp4, YouTube)" />
                           <label className="cursor-pointer bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 px-3 py-2 rounded-md flex items-center justify-center shrink-0">
                             <Upload className="w-4 h-4 mr-1" />
                             <span className="text-sm">Upload Video/Audio</span>
-                            <input type="file" accept="video/*,audio/*" className="hidden" onChange={(e) => handleVideoUpload(e, (url) => setNewCourse({...newCourse, libraryVideoUrl: url}))} />
+                            <input type="file" accept="video/*,audio/*" className="hidden" onChange={(e) => handleVideoUpload(e, (url) => setNewCourse({...newCourse, libraryVideoUrl: url, videoUrl: url}))} />
                           </label>
                         </div>
                         <span className="text-[10px] text-slate-500 mt-1 block">The main video or playlist URL played when students log into their portal.</span>
@@ -1187,11 +1192,11 @@ ${videoLineTa}${testimonyLineTa}${posterLineTa}
                           <div>
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Course Video / Playlist Link (Plays in Student Portal)</label>
                             <div className="flex gap-2">
-                              <input type="url" className="flex-1 px-2 py-1 border rounded text-sm" value={editingCourseData.libraryVideoUrl || ''} onChange={(e) => setEditingCourseData({...editingCourseData, libraryVideoUrl: e.target.value})} placeholder="Video / Playlist Link (e.g. m3u8, mp4, YouTube)" />
+                              <input type="url" className="flex-1 px-2 py-1 border rounded text-sm" value={editingCourseData.libraryVideoUrl || editingCourseData.videoUrl || ''} onChange={(e) => setEditingCourseData({...editingCourseData, libraryVideoUrl: e.target.value, videoUrl: e.target.value})} placeholder="Video / Playlist Link (e.g. m3u8, mp4, YouTube)" />
                               <label className="cursor-pointer bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 px-2 py-1 rounded flex items-center justify-center shrink-0">
                                 <Upload className="w-3 h-3 mr-1" />
                                 <span className="text-xs">Upload Video/Audio</span>
-                                <input type="file" accept="video/*,audio/*" className="hidden" onChange={(e) => handleVideoUpload(e, (url) => setEditingCourseData({...editingCourseData, libraryVideoUrl: url}))} />
+                                <input type="file" accept="video/*,audio/*" className="hidden" onChange={(e) => handleVideoUpload(e, (url) => setEditingCourseData({...editingCourseData, libraryVideoUrl: url, videoUrl: url}))} />
                               </label>
                             </div>
                             <span className="text-[10px] text-slate-500 block mt-1 mb-2">The main video or playlist URL played when students log into their portal.</span>
@@ -1209,7 +1214,6 @@ ${videoLineTa}${testimonyLineTa}${posterLineTa}
                           )}
                           {editingCourseData.isOffline && (
                              <div className="space-y-2">
-
                                <div className="flex gap-2">
                                  <input type="url" className="flex-1 px-2 py-1 border rounded" value={editingCourseData.dietWorksheetUrl || ''} onChange={(e) => setEditingCourseData({...editingCourseData, dietWorksheetUrl: e.target.value})} placeholder="Diet Worksheet PDF URL" />
                                  <label className="cursor-pointer bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 px-2 py-1 rounded flex items-center justify-center">
@@ -1224,13 +1228,18 @@ ${videoLineTa}${testimonyLineTa}${posterLineTa}
                           <div className="flex justify-end gap-2 mt-2">
                              <button onClick={() => setEditingCourseId(null)} className="px-3 py-1 text-slate-600 bg-white border rounded">Cancel</button>
                              <button onClick={() => {
-                                const finalUrl = convertToEmbedUrl(editingCourseData.videoUrl);
-                                 updateCourse({...editingCourseData, videoUrl: finalUrl}); 
+                                 const rawUrl = editingCourseData.libraryVideoUrl || editingCourseData.videoUrl;
+                                 const finalUrl = convertToEmbedUrl(rawUrl);
+                                 updateCourse({
+                                   ...editingCourseData,
+                                   libraryVideoUrl: finalUrl,
+                                   videoUrl: finalUrl
+                                 }); 
                                  setEditingCourseId(null); 
                              }} className="px-3 py-1 text-white bg-sage-600 rounded">Save</button>
                           </div>
                         </div>
-                      )
+                      );
                     }
 
                     return (

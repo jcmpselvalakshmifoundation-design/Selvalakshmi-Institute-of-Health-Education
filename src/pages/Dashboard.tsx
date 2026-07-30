@@ -304,12 +304,12 @@ export function Dashboard() {
                         if (course?.libraryVideoUrl && course.libraryVideoUrl.trim() !== "") {
                           return course.libraryVideoUrl.trim();
                         }
+                        if (course?.videoUrl && course.videoUrl.trim() !== "") {
+                          return course.videoUrl.trim();
+                        }
                         const anyLibraryVideo = courses.find(c => c.libraryVideoUrl && c.libraryVideoUrl.trim() !== "")?.libraryVideoUrl;
                         if (anyLibraryVideo && anyLibraryVideo.trim() !== "") {
                           return anyLibraryVideo.trim();
-                        }
-                        if (course?.videoUrl && course.videoUrl.trim() !== "") {
-                          return course.videoUrl.trim();
                         }
                         const anyVideo = courses.find(c => c.videoUrl && c.videoUrl.trim() !== "")?.videoUrl;
                         if (anyVideo && anyVideo.trim() !== "") {
