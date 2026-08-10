@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { User, Shield, KeyRound, Mail, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { sendEmail, getStudentLoginUrl } from "../lib/share";
+import { Student } from "../types";
 
 export function Login() {
   const { students, loginAdmin, loginStudent, updateStudent } = useStore();

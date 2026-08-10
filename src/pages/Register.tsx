@@ -336,17 +336,7 @@ export function Register() {
             </div>
           )}
           
-          <div className="mb-6 bg-green-50 border border-green-200 rounded-lg p-4">
-            <h3 className="font-bold text-green-800 mb-2">Join our WhatsApp Group</h3>
-            <p className="text-sm text-green-700 mb-4">Get the latest updates, class links, and announcements.</p>
-            <button 
-              type="button"
-              onClick={() => openExternalUrl("https://chat.whatsapp.com/Dz3WU5fYBvA243FlXYP4Rj")}
-              className="inline-flex items-center justify-center w-full bg-[#25D366] text-white font-bold py-3 rounded-md hover:bg-[#128C7E] transition cursor-pointer"
-            >
-              Join WhatsApp Group
-            </button>
-          </div>
+          {/* Removed WhatsApp Group prompt */}
 
           <p className="text-sm text-slate-500 mb-8 max-w-sm mx-auto">
             {t.copySaveInstruction}
@@ -739,10 +729,7 @@ export function Register() {
                     ? (selectedCourseObj.fee.toLowerCase() === 'free' || selectedCourseObj.fee.includes('₹') ? selectedCourseObj.fee : `₹${selectedCourseObj.fee}`)
                     : 'N/A';
 
-                  const videoLineEn = (selectedCourseObj.videoUrl && selectedCourseObj.videoUrl !== 'chunked') ? `\n\n📺 *Watch Intro Video:* \n🔗 ${selectedCourseObj.videoUrl}` : "";
                   const posterLineEn = (selectedCourseObj.imageUrl && !selectedCourseObj.imageUrl.startsWith("data:")) ? `\n\n🖼️ *Course Poster:* \n🔗 ${selectedCourseObj.imageUrl}` : "";
-                  
-                  const videoLineTa = (selectedCourseObj.videoUrl && selectedCourseObj.videoUrl !== 'chunked') ? `\n\n📺 *அறிமுக வீடியோவை பார்க்க:* \n🔗 ${selectedCourseObj.videoUrl}` : "";
                   const posterLineTa = (selectedCourseObj.imageUrl && !selectedCourseObj.imageUrl.startsWith("data:")) ? `\n\n🖼️ *வகுப்பு போஸ்டர்:* \n🔗 ${selectedCourseObj.imageUrl}` : "";
 
                   const phoneNo = whatsappNumber || "+91 80728 87131";
@@ -752,8 +739,8 @@ export function Register() {
                   const modesTa = `\n\n💻 *பயிற்சி முறை:* ஆன்லைன் (Online)\n🛡️ *100% பணம் திரும்பப் பெறும் உத்தரவாதம் (Money Back Guarantee)*`;
 
                   const shareMsg = language === "en"
-                    ? `🌟 *Join our program: ${selectedCourseObj.title}* 🌟${modesEn}\n\n⏱️ *Duration:* ${selectedCourseObj.duration || 'N/A'}\n💰 *Fee:* ${courseFeeText}${videoLineEn}${posterLineEn}\n\n✨ *Course Overview:* \n${selectedCourseObj.description}\n\n👇 *Register here:* \n🔗 ${readableUrl}\n\n📞 *Call / WhatsApp:* ${phoneNo}\n🌐 *Website:* ${websiteUrl}`
-                    : `🌟 *எங்களது புதிய வகுப்பில் இணையுங்கள்: ${selectedCourseObj.title}* 🌟${modesTa}\n\n⏱️ *கால அளவு:* ${selectedCourseObj.duration || 'N/A'}\n💰 *கட்டணம்:* ${courseFeeText}${videoLineTa}${posterLineTa}\n\n✨ *வகுப்பு அறிமுகம்:* \n${selectedCourseObj.description}\n\n👇 *இப்போதே பதிவு செய்ய:* \n🔗 ${readableUrl}\n\n📞 *அழைப்பு / வாட்ஸ்அப்:* ${phoneNo}\n🌐 *இணையதளம்:* ${websiteUrl}`;
+                    ? `🌟 *Join our program: ${selectedCourseObj.title}* 🌟${modesEn}\n\n⏱️ *Duration:* ${selectedCourseObj.duration || 'N/A'}\n💰 *Fee:* ${courseFeeText}${posterLineEn}\n\n✨ *Course Overview:* \n${selectedCourseObj.description}\n\n👇 *Register here:* \n🔗 ${readableUrl}\n\n📞 *Call / WhatsApp:* ${phoneNo}\n🌐 *Website:* ${websiteUrl}`
+                    : `🌟 *எங்களது புதிய வகுப்பில் இணையுங்கள்: ${selectedCourseObj.title}* 🌟${modesTa}\n\n⏱️ *கால அளவு:* ${selectedCourseObj.duration || 'N/A'}\n💰 *கட்டணம்:* ${courseFeeText}${posterLineTa}\n\n✨ *வகுப்பு அறிமுகம்:* \n${selectedCourseObj.description}\n\n👇 *இப்போதே பதிவு செய்ய:* \n🔗 ${readableUrl}\n\n📞 *அழைப்பு / வாட்ஸ்அப்:* ${phoneNo}\n🌐 *இணையதளம்:* ${websiteUrl}`;
 
 
                   return (

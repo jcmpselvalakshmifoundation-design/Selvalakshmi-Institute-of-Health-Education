@@ -103,6 +103,7 @@ type StoreContextType = {
   updateWebinarVisible: (v: boolean) => Promise<void>;
   appointmentSettings: AppointmentSettings | null;
   updateAppointmentSettings: (settings: AppointmentSettings) => Promise<void>;
+  syncStudentDatabase: () => Promise<number>;
   restoreDefaultData: () => Promise<void>;
   isAdmin: boolean;
   loggedStudentId: string | null;
@@ -732,6 +733,72 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const syncStudentDatabase = async (): Promise<number> => {
+    try {
+      const coursesSnap = await getDocs(collection(db, "courses"));
+      const currentCourses = coursesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Course));
+      
+      const studentsSnap = await getDocs(collection(db, "students"));
+      const currentStudents = studentsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Student));
+
+      let updatedCount = 0;
+
+      for (const student of currentStudents) {
+        let changed = false;
+        const updateData: Partial<Student> = {};
+
+        // 1. Align courseId
+        const rawCourseId = student.courseId || "";
+        const matchedCourse = currentCourses.find(c => {
+          const sId = rawCourseId.trim().toLowerCase();
+          const cId = (c.id || "").trim().toLowerCase();
+          const cTitle = (c.title || "").trim().toLowerCase();
+
+          if (cId === sId || cTitle === sId) return true;
+          if (cTitle && sId && (cTitle.includes(sId) || sId.includes(cTitle))) return true;
+          if (cId && sId && (cId.includes(sId) || sId.includes(cId))) return true;
+
+          const cleanS = sId.replace(/[^\w\u0B80-\u0BFF]/g, "");
+          const cleanTitle = cTitle.replace(/[^\w\u0B80-\u0BFF]/g, "");
+          const cleanId = cId.replace(/[^\w\u0B80-\u0BFF]/g, "");
+
+          if (cleanS && cleanTitle && (cleanTitle === cleanS || cleanTitle.includes(cleanS) || cleanS.includes(cleanTitle))) return true;
+          if (cleanS && cleanId && (cleanId === cleanS || cleanId.includes(cleanS) || cleanS.includes(cleanId))) return true;
+
+          return false;
+        }) || currentCourses[0];
+
+        if (matchedCourse && student.courseId !== matchedCourse.id) {
+          updateData.courseId = matchedCourse.id;
+          changed = true;
+        }
+
+        // 2. Align password
+        if (!student.password) {
+          const defaultPass = student.phone ? student.phone.replace(/[^0-9]/g, '').slice(-6) : "123456";
+          updateData.password = defaultPass || "123456";
+          changed = true;
+        }
+
+        // 3. Align status
+        if (!student.status) {
+          updateData.status = "approved";
+          changed = true;
+        }
+
+        if (changed) {
+          await setDoc(doc(db, "students", student.id), updateData, { merge: true });
+          updatedCount++;
+        }
+      }
+
+      return updatedCount;
+    } catch (err) {
+      console.error("Failed to sync student database:", err);
+      return 0;
+    }
+  };
+
   const restoreDefaultData = async () => {
     try {
       // 1. Re-seed default COURSES
@@ -765,7 +832,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       courses, students, appointments, videos, logoUrl, heroImages, heroOverlayColor, heroOverlayOpacity, gpayQrUrl, testimonialVideos,
       founderVideoUrl, aboutVideoUrl, whatsappNumber, youtubeUrl, instagramUrl, facebookUrl, shareTemplate,
       muthraIconUrl, acupressureIconUrl, foodIconUrl, webinarVisible,
-      appointmentSettings, updateAppointmentSettings, restoreDefaultData,
+      appointmentSettings, updateAppointmentSettings, syncStudentDatabase, restoreDefaultData,
       addCourse, updateCourse, deleteCourse, 
       addStudent, updateStudent, deleteStudent, 
       addAppointment, updateAppointmentStatus, deleteAppointment,

@@ -70,6 +70,7 @@ export type Student = {
   status: "pending" | "approved" | "rejected";
   paymentReference?: string;
   paymentMode?: "cash" | "online" | "upi";
+  amountPaid?: number;
   password?: string;
   quizResults?: Record<string, QuizResult>;
   healthTracker?: HealthTracker;
@@ -121,3 +122,9 @@ export type AppointmentSettings = {
   defaultMeetLink?: string;
   razorpayKeyId?: string;
 };
+
+declare global {
+  interface Window {
+    Hls?: any;
+  }
+}

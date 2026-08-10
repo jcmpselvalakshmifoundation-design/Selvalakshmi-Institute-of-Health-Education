@@ -2,10 +2,12 @@ import React, { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import { getOAuthToken } from "../lib/oauth";
-import { Users, BookOpen, Video as VideoIcon, Plus, Edit2, Trash2, X, Check, Image as ImageIcon, Upload, Share2, Copy, ListChecks, Activity, Headphones, Download, ExternalLink, KeyRound, Mail } from "lucide-react";
+import { Users, BookOpen, Video as VideoIcon, Plus, Edit2, Trash2, X, Check, Image as ImageIcon, Upload, Share2, Copy, ListChecks, Activity, Headphones, Download, ExternalLink, KeyRound, Mail, Play, IndianRupee, PieChart, FileBarChart, TrendingUp } from "lucide-react";
 import { cn } from "../lib/utils";
 import { Course, Student, Video, Quiz } from "../types";
 import { shareToWhatsApp, openExternalUrl, generateReadableUrlParam, sendEmail, getStudentLoginUrl, getCustomDomain } from "../lib/share";
+import { FinanceSalesView } from "../components/FinanceSalesView";
+import { StudentReportView } from "../components/StudentReportView";
 
 const formatDateString = (dateStr: string) => {
   if (!dateStr) return "";
@@ -73,10 +75,27 @@ export function Admin() {
     addVideo, updateVideo, deleteVideo, updateLogo,
     updateFounderVideo, updateAboutVideo, updateSocialLinks,
     addHeroImage, removeHeroImage, updateHeroOverlay, updateGpayQr, addTestimonialVideo, removeTestimonialVideo, updateFeatureIcons,
-    webinarVisible, updateWebinarVisible, loginStudent, restoreDefaultData
+    webinarVisible, updateWebinarVisible, loginStudent, restoreDefaultData, syncStudentDatabase
   } = useStore();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<"registrations" | "appointments" | "courses" | "videos" | "appearance" | "marketing">("registrations");
+  const [activeTab, setActiveTab] = useState<"registrations" | "finance" | "studentReports" | "appointments" | "courses" | "videos" | "appearance" | "marketing">("registrations");
+  const [isSyncingDb, setIsSyncingDb] = useState(false);
+  const [syncStatusMsg, setSyncStatusMsg] = useState<string | null>(null);
+
+  const handleSyncDb = async () => {
+    setIsSyncingDb(true);
+    setSyncStatusMsg(null);
+    try {
+      const count = await syncStudentDatabase();
+      setSyncStatusMsg(`Successfully synced & updated ${count} student record(s)!`);
+      setTimeout(() => setSyncStatusMsg(null), 5000);
+    } catch (e) {
+      setSyncStatusMsg("Failed to sync database.");
+      setTimeout(() => setSyncStatusMsg(null), 4000);
+    } finally {
+      setIsSyncingDb(false);
+    }
+  };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const heroInputRef = useRef<HTMLInputElement>(null);
@@ -260,9 +279,7 @@ export function Admin() {
           ? `\n\n🗣️ *Testimony Video:* Playable on our homepage!`
           : (testimonyUrl ? `\n🗣️ *Testimony Video:*\n${testimonyUrl}` : "");
 
-        const videoLineEn = (isVideoUploaded || templateLayout === "video-top")
-          ? `\n📺 *Course Video/Audio:* Playable directly on the registration link!`
-          : (cleanCourseVideoUrl ? `\n📺 *Course Promotion Video:*\n${cleanCourseVideoUrl}` : "");
+        const videoLineEn = "";
 
         let posterLineEn = "";
         if (course.imageUrl) {
@@ -298,7 +315,7 @@ ${hookText ? `${hookText}\n` : ""}💻 *Mode of Study:* Online Class
 ✅ 100% Practical & Natural Therapies
 ✅ Industry Expert Mentorship & Diet Support
 
-${videoLineEn}${testimonyLineEn}${posterLineEn}
+${testimonyLineEn}${posterLineEn}
 
 📞 *Call / WhatsApp:* ${phoneNo}
 🌐 *Website:* ${publicBaseUrl}
@@ -306,9 +323,7 @@ ${videoLineEn}${testimonyLineEn}${posterLineEn}
 🔗 *For Admission:* ${registerUrl}`;
 
         if (templateLayout === "video-top") {
-          const topVideoUrl = (cleanCourseVideoUrl && !isVideoUploaded) 
-            ? cleanCourseVideoUrl 
-            : ((testimonyUrl && !isTestimonyUploaded) ? testimonyUrl : "");
+          const topVideoUrl = (testimonyUrl && !isTestimonyUploaded) ? testimonyUrl : "";
 
           if (topVideoUrl) {
             setShareTemplateText(`${topVideoUrl}\n\n${bodyContentEn}`);
@@ -323,9 +338,7 @@ ${videoLineEn}${testimonyLineEn}${posterLineEn}
           ? `\n🗣️ *பயிற்சியாளர் கருத்து:* எங்கள் முகப்புப் பக்கத்தில் கேட்கலாம்!`
           : (testimonyUrl ? `\n🗣️ *பயிற்சியாளர் கருத்து:*\n${testimonyUrl}` : "");
 
-        const videoLineTa = (isVideoUploaded || templateLayout === "video-top")
-          ? `\n📺 *வகுப்பு வீடியோ/ஆடியோ:* பதிவு செய்யும் பக்கத்தில் நேரடியாகக் கேட்கலாம்!`
-          : (cleanCourseVideoUrl ? `\n📺 *வகுப்பு விளம்பர வீடியோ:*\n${cleanCourseVideoUrl}` : "");
+        const videoLineTa = "";
 
         let posterLineTa = "";
         if (course.imageUrl) {
@@ -361,7 +374,7 @@ ${hookText ? `${hookText}\n` : ""}💻 *பயிற்சி முறை:* ஆ
 ✅ 100% இயற்கை மற்றும் சுய-குணப்படுத்தும் பயிற்சிகள்
 ✅ சிறந்த நிபுணர்களின் வழிகாட்டுதல் & உணவு ஆலோசனை
 
-${videoLineTa}${testimonyLineTa}${posterLineTa}
+${testimonyLineTa}${posterLineTa}
 
 📞 *அழைப்பு / வாட்ஸ்அப்:* ${phoneNo}
 🌐 *இணையதளம்:* ${publicBaseUrl}
@@ -369,9 +382,7 @@ ${videoLineTa}${testimonyLineTa}${posterLineTa}
 🔗 *இப்போதே பதிவு செய்ய:* ${registerUrl}`;
 
         if (templateLayout === "video-top") {
-          const topVideoUrl = (cleanCourseVideoUrl && !isVideoUploaded) 
-            ? cleanCourseVideoUrl 
-            : ((testimonyUrl && !isTestimonyUploaded) ? testimonyUrl : "");
+          const topVideoUrl = (testimonyUrl && !isTestimonyUploaded) ? testimonyUrl : "";
 
           if (topVideoUrl) {
             setShareTemplateText(`${topVideoUrl}\n\n${bodyContentTa}`);
@@ -553,6 +564,24 @@ ${videoLineTa}${testimonyLineTa}${posterLineTa}
                   <Users className="w-5 h-5" /> Registrations
                 </button>
                 <button
+                  onClick={() => setActiveTab("finance")}
+                  className={cn(
+                    "w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left text-sm font-medium transition",
+                    activeTab === "finance" ? "bg-sage-50 text-sage-700 font-bold" : "text-slate-600 hover:bg-slate-50"
+                  )}
+                >
+                  <IndianRupee className="w-5 h-5 text-emerald-700" /> Sales & Finance Details
+                </button>
+                <button
+                  onClick={() => setActiveTab("studentReports")}
+                  className={cn(
+                    "w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left text-sm font-medium transition",
+                    activeTab === "studentReports" ? "bg-sage-50 text-sage-700 font-bold" : "text-slate-600 hover:bg-slate-50"
+                  )}
+                >
+                  <FileBarChart className="w-5 h-5 text-blue-700" /> Student Reports
+                </button>
+                <button
                   onClick={() => setActiveTab("appointments")}
                   className={cn(
                     "w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left text-sm font-medium transition",
@@ -613,16 +642,36 @@ ${videoLineTa}${testimonyLineTa}${posterLineTa}
                     </p>
                   </div>
 
-                  {selectedStudentIds.length > 0 && (
+                  <div className="flex items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => setShowBatchDeleteModal(true)}
-                      className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer animate-fade-in"
+                      onClick={handleSyncDb}
+                      disabled={isSyncingDb}
+                      className="bg-sage-700 hover:bg-sage-800 disabled:opacity-50 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-sm flex items-center gap-1.5 cursor-pointer"
+                      title="Sync and normalize course IDs, passwords, and permissions for all registered students"
                     >
-                      <Trash2 className="w-4 h-4" /> Delete Selected ({selectedStudentIds.length})
+                      <Activity className={`w-4 h-4 ${isSyncingDb ? "animate-spin" : ""}`} />
+                      {isSyncingDb ? "Syncing Database..." : "Sync & Normalize DB"}
                     </button>
-                  )}
+
+                    {selectedStudentIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowBatchDeleteModal(true)}
+                        className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer animate-fade-in"
+                      >
+                        <Trash2 className="w-4 h-4" /> Delete Selected ({selectedStudentIds.length})
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {syncStatusMsg && (
+                  <div className="bg-sage-50 border border-sage-200 text-sage-800 px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between shadow-sm animate-fade-in">
+                    <span>{syncStatusMsg}</span>
+                    <button onClick={() => setSyncStatusMsg(null)} className="text-sage-500 hover:text-sage-700 font-bold ml-2">✕</button>
+                  </div>
+                )}
 
                 {/* Filter and Search Bar */}
                 <div className="bg-white p-4 rounded-xl shadow-sm border border-sage-200 flex flex-col md:flex-row gap-3 items-center justify-between">
@@ -896,6 +945,26 @@ ${videoLineTa}${testimonyLineTa}${posterLineTa}
                   </div>
                 )}
               </div>
+            )}
+
+            {activeTab === "finance" && (
+              <FinanceSalesView 
+                students={students} 
+                courses={courses} 
+                onUpdateStudentAmount={async (studentId, newAmount) => {
+                  const s = students.find(item => item.id === studentId);
+                  if (s) {
+                    await updateStudent({ ...s, amountPaid: newAmount });
+                  }
+                }}
+              />
+            )}
+
+            {activeTab === "studentReports" && (
+              <StudentReportView 
+                students={students} 
+                courses={courses} 
+              />
             )}
 
             {activeTab === "appointments" && (
